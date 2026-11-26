@@ -14,5 +14,8 @@ dist/
 .env.*
 !.env.example
 
+# Local signing keys and generated development files
+.local/
+
 # macOS
 .DS_Store
