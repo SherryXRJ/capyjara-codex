@@ -1,0 +1,18 @@
+# IntelliJ IDEA
+.idea/
+*.iml
+
+# Maven build output (also matches target directories in submodules)
+target/
+
+# Vue / Node build artifacts
+node_modules/
+dist/
+
+# Local environment files; keep safe templates trackable
+.env
+.env.*
+!.env.example
+
+# macOS
+.DS_Store
