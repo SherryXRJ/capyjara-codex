@@ -5,7 +5,9 @@
 
 ## 1. 范围
 
-本文描述本地账号登录如何接入 Spring Security、验证码和登录失败锁定如何与认证链配合，以及项目 API 与 OAuth2/OIDC 原生协议端点的响应边界。验证码请求载荷和密码处理细节留待后续实现设计；OAuth2/OIDC 授权流程见对应专题。
+本文描述本地账号登录如何接入 Spring Security、验证码和登录失败锁定如何与认证链配合，以及项目 API 与 OAuth2/OIDC 原生协议端点的响应边界。OAuth2/OIDC 授权流程见对应专题。
+
+首期实现采用 BCrypt 密码哈希。授权请求未登录时重定向到外置配置的 Vue 登录页（本地默认 `http://localhost:5173/login`）。登录接口为 JSON `POST /api/auth/login`，字段为 `account`、`password`、`captchaId`、`captchaCode`；验证码接口路径为 `GET /api/auth/captcha`，返回验证码标识和 PNG data URI。验证码是两位数加减算术题，题目包含四个数字；JDK `BufferedImage` 负责绘图，不引入第三方验证码库。答案一次性消费，Redis TTL 默认 5 分钟且可由配置覆盖。验证码错误不计入密码失败次数。登录成功建立 Redis HttpSession；若此前存在授权请求，JSON 登录成功响应在 `data.continueUrl` 携带其继续地址。`POST /api/auth/logout` 失效当前 Session 并返回 JSON。浏览器客户端先调用 `GET /api/auth/csrf` 获取 CSRF Token，并在登录和登出请求中提交。项目自有 API 响应使用公共 `ApiResponse` 结构，协议端点除外，具体格式见[后端公共 Web 契约设计](common-web.md)。
 
 ## 2. 登录认证流程
 
@@ -56,15 +58,17 @@ sequenceDiagram
 
 ### 2.1 验证码与失败锁定
 
-- 验证码存入 Redis，校验成功后消费，具体有效期和载荷格式待实现设计确定。
+- 验证码答案存入 Redis，校验成功或失败后均消费，默认有效期 5 分钟且可由配置覆盖；响应携带验证码标识及 PNG data URI。
 - 验证码错误不计入账号密码连续失败次数；验证码自身的频率限制另行处理。
-- 密码认证失败后更新 Redis 失败计数；连续失败达到 5 次时锁定账号 30 分钟。
+- 密码认证失败后通过 Redis 原子计数；连续失败达到 5 次时锁定账号 30 分钟。阈值和锁定时长可由配置覆盖。
 - 成功认证后清除连续失败计数。
 - 账号启用状态和 Redis 锁定状态均须在认证阶段校验。
 
 ### 2.2 登录成功后的处理
 
 认证成功后由 Spring Security 建立已认证的 `Authentication` 和 Security Context，并保存到 Authorization Server 的 Redis Session。随后继续原始 OAuth2/OIDC 授权请求；登录接口本身不自行签发 Token。Authorization Code、PKCE、BFF Session 等协议和客户端流程遵循对应专题约定。
+
+首期 Session 超时时长默认 30 分钟，可配置。登出使用带 CSRF Token 的 `POST /api/auth/logout`，销毁当前 Session 并返回 JSON；登出不代表 OAuth2 Access Token 已撤销。
 
 认证成功的 `Authentication` 需包含 Spring Security `FactorGrantedAuthority` 记录的认证因子及其 `issuedAt`。Spring Security 7 的 OIDC ID Token 生成会用该时间生成 `auth_time`；自定义认证提供器若遗漏该认证因子，OIDC Token 生成将失败。首期用户名密码认证应记录密码因子；验证码用于自动化攻击防护，不单独视为用户身份认证因子。
 
@@ -75,9 +79,13 @@ sequenceDiagram
 - 登录认证失败由 `AuthenticationFailureHandler` 返回 JSON。
 - 未认证 API 请求由 `AuthenticationEntryPoint` 返回 JSON `401`。
 - 已认证但权限不足的 API 请求由 `AccessDeniedHandler` 返回 JSON `403`。
-- 进入 Spring MVC 后的应用异常由统一的 `@RestControllerAdvice` 处理。
+- 进入 Spring MVC Controller 后的请求格式错误、参数校验失败和应用异常由统一的 `@RestControllerAdvice` 处理；未知异常返回通用 `500`，客户端不接收内部异常信息。
+- `@RestControllerAdvice` 不处理 Spring Security Filter 链阶段的异常；该阶段继续使用 Security 的认证入口、拒绝访问处理器和登录 Filter Handler。
+- Authorization Server 自有 API 响应的详细字段、通用错误码及 HTTP 状态由[后端公共 Web 契约设计](common-web.md)定义。
 
-Security Filter 链中的异常不会由 MVC 的 `@RestControllerAdvice` 统一捕获，因此 Filter 阶段需要使用 Security 对应的失败处理器。使用 Spring Boot 提供的 JSON 与 `ObjectMapper` 支持，不额外建立一套 Security 专属 JSON 序列化配置。若 Vue 使用 JSON 格式提交登录请求，Security 登录过滤器须按 JSON 解析认证字段。
+所有自有 API 响应遵循 `{ "code": "...", "message": "...", "data": ... }`。登录失败时 `data` 为 `null`：格式错误的 JSON 登录请求为 HTTP 400 / `INVALID_REQUEST`；验证码答案错误为 HTTP 400 / `CAPTCHA_INVALID`；账号密码错误为 HTTP 401 / `INVALID_CREDENTIALS`；账号被禁用或锁定为 HTTP 423 / `ACCOUNT_LOCKED`。成功响应为 HTTP 200，用户基本资料和可选的 `continueUrl` 位于 `data`。验证码接口的 `{ "captchaId": "...", "imageData": "data:image/png;base64,..." }` 和 CSRF Token 对象也都位于 `data` 中。错误码及其消息由 Authorization Server 认证域错误码提供；通用请求错误、未认证、无权限和意外服务端错误使用 `common-web` 定义的 `INVALID_REQUEST`、`UNAUTHENTICATED`、`ACCESS_DENIED` 和 `INTERNAL_ERROR`。
+
+Security Filter 链中的异常不会由 MVC 的 `@RestControllerAdvice` 统一捕获，因此 Filter 阶段需要使用 Security 对应的失败处理器。MVC Advice 对请求解析、校验和服务端意外异常返回统一 API 响应；异常详情只记入服务端日志，不返回客户端。使用 Spring Boot 提供的 JSON 与 `ObjectMapper` 支持，不额外建立一套 Security 专属 JSON 序列化配置。若 Vue 使用 JSON 格式提交登录请求，Security 登录过滤器须按 JSON 解析认证字段。
 
 ## 4. OAuth2/OIDC 原生协议端点
 

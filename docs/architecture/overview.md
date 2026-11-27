@@ -1,6 +1,6 @@
 # 整体架构总览
 
-> 状态：讨论稿。第一阶段目标、单仓库工程划分、三服务边界、Gateway/BFF 采用 WebFlux、Nginx 公网入口、所有 API 经 Nginx 转发到 Gateway 再路由到后端服务、浏览器 BFF 模式、账号/角色/权限管理 API 归属、Web 管理用户与移动端 C 端用户属于相互隔离的用户群体、首个管理员初始化方式、Issuer 标准发现端点内外部均可访问、使用 Spring Security OIDC 流程结束双 Session、登出时撤销 Refresh Token 且 Access Token 不做即时撤销、首期 Refresh Token 不轮换、移动端 API 经 Gateway，以及管理端与登录/授权界面共用一个 Vue 应用并由 Nginx 部署已确认；具体部署域名和 Token 有效期仍待讨论。当前未开始实现。
+> 状态：讨论稿。第一阶段目标、单仓库工程划分、三服务边界、Gateway/BFF 采用 WebFlux、Nginx 公网入口、所有 API 经 Nginx 转发到 Gateway 再路由到后端服务、浏览器 BFF 模式、账号/角色/权限管理 API 归属、Web 管理用户与移动端 C 端用户属于相互隔离的用户群体、首个管理员初始化方式、Issuer 标准发现端点内外部均可访问、使用 Spring Security OIDC 流程结束双 Session、登出时撤销 Refresh Token 且 Access Token 不做即时撤销、首期 Refresh Token 不轮换、移动端 API 经 Gateway，以及管理端与登录/授权界面共用一个 Vue 应用并由 Nginx 部署已确认；具体部署域名和 Token 有效期仍待讨论。
 
 ## 1. 目标与技术基线
 
@@ -37,21 +37,23 @@ flowchart LR
 
 ## 3. 工程结构与职责
 
-采用单 Git 仓库管理相关工程；Maven 管理后端聚合模块，前端作为独立 Vue 工程。仓库内的模块划分与运行时服务边界对应，但同仓库不代表合并部署：三个后端应用分别构建、配置和运行。
+采用单 Git 仓库管理相关工程；仓库中的 `capyjara-backend/` 是后端 Maven 父工程目录，目录内的顶层 `pom.xml` 统一管理后端子模块。前端作为独立 Vue 工程，仍位于仓库根目录。后端模块直接位于 `capyjara-backend/` 下，不再嵌套 `backend/` 目录。仓库内的模块划分与运行时服务边界对应，但同仓库不代表合并部署：三个后端应用分别构建、配置和运行。
 
 ```text
 capyjara-codex/
-├── pom.xml                         # Maven 聚合、依赖与构建插件管理
-├── backend/
-│   ├── gateway-bff/                # Gateway + BFF，WebFlux
-│   ├── authorization-server/       # OAuth2/OIDC 授权与身份管理
-│   ├── resource-server/            # 最小受保护 API
-│   └── starters/                   # 后续有明确复用需求时再增加
+├── capyjara-backend/                # 后端 Maven 父工程目录
+│   ├── pom.xml                      # 聚合、依赖与构建插件管理
+│   ├── common-web/                  # 后端 API 公共响应与错误码契约
+│   ├── authorization-server/        # OAuth2/OIDC 授权与身份管理
+│   ├── gateway-bff/                 # Gateway + BFF，WebFlux
+│   └── resource-server/             # 最小受保护 API
 ├── admin-web/                      # Vue 3 + TypeScript 独立前端
 ├── deploy/                         # Nginx 等部署配置，具体内容后续确定
 ├── docs/
 └── AGENTS.md
 ```
+
+以上为确认后的工程布局。`capyjara-backend/pom.xml` 是 Maven 聚合父 POM，Authorization Server 位于 `capyjara-backend/authorization-server/`；后续后端模块作为该目录的直接子模块加入。
 
 | 工程 | 职责边界 | 首期范围 |
 |---|---|---|
@@ -60,7 +62,7 @@ capyjara-codex/
 | `resource-server` | Resource Server JWT 验证；基于用户标识从 Redis 读取权限并建立当前请求的 `Authentication`；承载受保护业务 API。 | 一个用于验证登录授权闭环的最小受保护 API。 |
 | `admin-web` | 管理后台与登录/授权交互界面，共用一个 Vue 3 + TypeScript 应用，由 Nginx 部署静态文件。 | 登录、授权交互及最小管理页面。 |
 
-Maven 根工程负责聚合、Spring BOM、编译基线和插件等共用构建配置，不承载业务代码。各后端服务独立声明所需依赖和运行配置。首期不预建通用 `common` 或大量 Starter；待端到端闭环完成、重复能力和稳定 API 边界明确后，再按真实复用需求提取 Starter，例如 Resource Server JWT 与 Redis 权限解析自动配置。业务模型和服务内部实现不因同仓库而跨服务共享。
+`capyjara-backend/pom.xml` 是后端 Maven 聚合父 POM，负责 Spring BOM、编译基线、插件和子模块管理，不承载业务代码。后端模块是该父工程的直接子模块，各服务仍独立声明运行依赖和配置。`common-web` 只承载跨模块的 JSON 响应和通用错误码契约，详细定义见[后端公共 Web 契约设计](common-web.md)；认证、OAuth2/OIDC 及其他业务域的错误映射仍由所属服务维护。暂不预建大量 Starter；待端到端闭环完成、重复能力和稳定 API 边界明确后，再按真实复用需求提取，例如 Resource Server JWT 与 Redis 权限解析自动配置。业务模型和服务内部实现不因同仓库而跨服务共享。
 
 ## 4. 第一阶段浏览器流程
 
@@ -78,9 +80,10 @@ Authorization Server 的 OAuth2/OIDC 客户端、Scope、Token 和授权状态�
 ## 5. 已确认边界
 
 - 第一阶段包含三个独立服务：Gateway/BFF、Authorization Server、Resource Server。
-- 代码采用单仓库管理，后端采用 Maven 多模块，前端作为独立 Vue 工程；三个后端服务仍独立构建和部署。
+- 代码采用单仓库管理，仓库中的 `capyjara-backend/` 目录内放置后端顶层 `pom.xml` 并直接管理后端 Maven 子模块（不使用 `backend/` 嵌套目录）；前端作为独立 Vue 工程留在仓库根目录，三个后端服务仍独立构建和部署。
+- 后端 API 公共响应结构和错误码契约归属 `common-web`；认证和业务域错误映射由各服务负责。OAuth2/OIDC 协议响应不包装为项目 API 响应。
 - Gateway 与 BFF 合并为同一个 Spring Cloud Gateway WebFlux 服务；OAuth2 Client、Session 和下游 Token Relay 使用 Reactive/WebFlux API。
-- 首期不预先创建大量通用 Starter；复用能力在端到端闭环验证后按需抽取。
+- 除已确认的 `common-web` API 契约模块外，不预先创建大量通用 Starter；其他复用能力在端到端闭环验证后按需抽取。
 - Nginx 是唯一公网入口。
 - 所有 API 请求经 Nginx 转发到 Gateway，再由 Gateway 路由到 Authorization Server、Resource Server 等后端服务；Nginx 直接提供 Vue 静态资源。
 - 浏览器使用 BFF；Access/Refresh/ID Token 不直接发送到浏览器。

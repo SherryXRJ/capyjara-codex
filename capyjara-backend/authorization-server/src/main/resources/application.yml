@@ -1,0 +1,49 @@
+spring:
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../../.env[.properties]
+  application:
+    name: authorization-server
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:127.0.0.1}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      username: ${SPRING_DATA_REDIS_USERNAME:}
+      password: ${SPRING_DATA_REDIS_PASSWORD:}
+  session:
+    timeout: ${AUTHORIZATION_SERVER_SESSION_TIMEOUT:PT30M}
+    data:
+      redis:
+        namespace: ${AUTHORIZATION_SERVER_SESSION_NAMESPACE:capyjara:authorization-server:session}
+server:
+  port: 9000
+authorization-server:
+  issuer: ${AUTHORIZATION_SERVER_ISSUER:http://localhost:9000}
+  api-audience: ${AUTHORIZATION_SERVER_API_AUDIENCE:capyjara}
+  login-page: ${AUTHORIZATION_SERVER_LOGIN_PAGE:http://localhost:5173/login}
+  login:
+    failure-threshold: ${AUTHORIZATION_SERVER_LOGIN_FAILURE_THRESHOLD:5}
+    lock-duration: ${AUTHORIZATION_SERVER_LOGIN_LOCK_DURATION:PT30M}
+  captcha:
+    ttl: ${AUTHORIZATION_SERVER_CAPTCHA_TTL:PT5M}
+  signing-key:
+    path: ${AUTHORIZATION_SERVER_KEYSTORE_PATH:}
+    password: ${AUTHORIZATION_SERVER_KEYSTORE_PASSWORD:}
+    alias: ${AUTHORIZATION_SERVER_KEYSTORE_ALIAS:}
+  local-client:
+    enabled: ${AUTHORIZATION_SERVER_LOCAL_CLIENT_ENABLED:false}
+    id: ${AUTHORIZATION_SERVER_LOCAL_CLIENT_ID:capy-jara-bff}
+    secret: ${AUTHORIZATION_SERVER_LOCAL_CLIENT_SECRET:}
+    redirect-uri: ${AUTHORIZATION_SERVER_LOCAL_CLIENT_REDIRECT_URI:http://127.0.0.1:8080/login/oauth2/code/capyjara}
+    access-token-ttl: ${AUTHORIZATION_SERVER_LOCAL_CLIENT_ACCESS_TOKEN_TTL:PT10M}
+    refresh-token-ttl: ${AUTHORIZATION_SERVER_LOCAL_CLIENT_REFRESH_TOKEN_TTL:P14D}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

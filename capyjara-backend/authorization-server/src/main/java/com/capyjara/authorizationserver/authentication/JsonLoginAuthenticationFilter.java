@@ -1,0 +1,109 @@
+package com.capyjara.authorizationserver.authentication;
+
+import java.io.IOException;
+
+import com.capyjara.authorizationserver.oauth2.AuthorizationServerUserPrincipal;
+import com.capyjara.common.web.api.ApiErrorCode;
+import com.capyjara.common.web.api.ApiResponse;
+import com.capyjara.common.web.api.CommonApiErrorCode;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.web.authentication.AbstractAuthenticationProcessingFilter;
+import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+
+public class JsonLoginAuthenticationFilter extends AbstractAuthenticationProcessingFilter {
+
+    private final ObjectMapper objectMapper;
+    private final CaptchaChallengeService captchaChallengeService;
+
+    public JsonLoginAuthenticationFilter(
+            AuthenticationManager authenticationManager,
+            ObjectMapper objectMapper,
+            CaptchaChallengeService captchaChallengeService) {
+        super(PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/auth/login"), authenticationManager);
+        this.objectMapper = objectMapper;
+        this.captchaChallengeService = captchaChallengeService;
+        setSessionAuthenticationStrategy(new ChangeSessionIdAuthenticationStrategy());
+        setSecurityContextRepository(new HttpSessionSecurityContextRepository());
+        setAuthenticationSuccessHandler((request, response, authentication) -> {
+            response.setStatus(HttpStatus.OK.value());
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            if (!(authentication.getPrincipal() instanceof AuthorizationServerUserPrincipal identity)
+                    || !(authentication.getPrincipal() instanceof UserDetails userDetails)) {
+                throw new IllegalStateException("Authenticated principal does not implement the user contracts");
+            }
+            HttpSessionRequestCache requestCache = new HttpSessionRequestCache();
+            var savedRequest = requestCache.getRequest(request, response);
+            String continueUrl = null;
+            if (savedRequest != null) {
+                continueUrl = savedRequest.getRedirectUrl();
+                requestCache.removeRequest(request, response);
+            }
+            objectMapper.writeValue(response.getOutputStream(), ApiResponse.success(new LoginSuccessData(
+                    identity.userId(), userDetails.getUsername(), identity.displayName(), continueUrl)));
+        });
+        setAuthenticationFailureHandler((request, response, exception) -> {
+            ApiErrorCode errorCode = mapErrorCode(exception);
+            response.setStatus(errorCode.httpStatus());
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            objectMapper.writeValue(response.getOutputStream(), ApiResponse.failure(errorCode));
+        });
+    }
+
+    @Override
+    public Authentication attemptAuthentication(
+            jakarta.servlet.http.HttpServletRequest request,
+            jakarta.servlet.http.HttpServletResponse response) throws AuthenticationException, IOException {
+        LoginRequest loginRequest;
+        try {
+            loginRequest = objectMapper.readValue(request.getInputStream(), LoginRequest.class);
+        } catch (IOException | JacksonException exception) {
+            throw new InvalidLoginRequestException(exception);
+        }
+        if (loginRequest == null) {
+            throw new InvalidLoginRequestException();
+        }
+        if (!captchaChallengeService.consumeAnswer(loginRequest.captchaId(), loginRequest.captchaCode())) {
+            throw new CaptchaInvalidException();
+        }
+        if (loginRequest.account() == null || loginRequest.password() == null) {
+            throw new org.springframework.security.authentication.BadCredentialsException(
+                    AuthenticationApiErrorCode.INVALID_CREDENTIALS.message());
+        }
+        UsernamePasswordAuthenticationToken authenticationRequest = UsernamePasswordAuthenticationToken.unauthenticated(
+                loginRequest.account(), loginRequest.password());
+        authenticationRequest.setDetails(authenticationDetailsSource.buildDetails(request));
+        return getAuthenticationManager().authenticate(authenticationRequest);
+    }
+
+    private record LoginRequest(String account, String password, String captchaId, String captchaCode) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private record LoginSuccessData(int userId, String account, String displayName, String continueUrl) {}
+
+    private static ApiErrorCode mapErrorCode(AuthenticationException exception) {
+        if (exception instanceof InvalidLoginRequestException) {
+            return CommonApiErrorCode.INVALID_REQUEST;
+        }
+        if (exception instanceof CaptchaInvalidException) {
+            return AuthenticationApiErrorCode.CAPTCHA_INVALID;
+        }
+        if (exception instanceof LockedException) {
+            return AuthenticationApiErrorCode.ACCOUNT_LOCKED;
+        }
+        return AuthenticationApiErrorCode.INVALID_CREDENTIALS;
+    }
+}

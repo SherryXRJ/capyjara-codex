@@ -1,0 +1,47 @@
+package com.capyjara.authorizationserver.web;
+
+import com.capyjara.common.web.api.ApiResponse;
+import com.capyjara.common.web.api.CommonApiErrorCode;
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+
+@RestControllerAdvice(basePackages = "com.capyjara.authorizationserver")
+public class ApiExceptionHandler {
+
+    private static final Logger logger = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
+    @ExceptionHandler({
+        HttpMessageNotReadableException.class,
+        MethodArgumentNotValidException.class,
+        HandlerMethodValidationException.class,
+        MissingServletRequestParameterException.class
+    })
+    public ResponseEntity<ApiResponse<Void>> handleInvalidRequest(Exception exception) {
+        return response(CommonApiErrorCode.INVALID_REQUEST);
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnexpectedException(
+            Exception exception, HttpServletRequest request) throws Exception {
+        if (exception instanceof AuthenticationException || exception instanceof AccessDeniedException) {
+            throw exception;
+        }
+
+        logger.error("Unhandled exception while processing API request: {}", request.getRequestURI(), exception);
+        return response(CommonApiErrorCode.INTERNAL_ERROR);
+    }
+
+    private static ResponseEntity<ApiResponse<Void>> response(CommonApiErrorCode errorCode) {
+        return ResponseEntity.status(errorCode.httpStatus()).body(ApiResponse.failure(errorCode));
+    }
+}

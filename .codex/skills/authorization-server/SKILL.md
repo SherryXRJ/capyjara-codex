@@ -13,6 +13,13 @@ metadata:
 
 Authorization Server 负责 OAuth2/OIDC 协议服务、本地用户认证，以及架构文档分配给它的用户、客户端、角色、菜单、权限操作和字典管理 API。Gateway/BFF 的浏览器 OAuth2 Client、WebSession 和 Token Relay 属于 BFF；JWT 验证和业务 API 运行时授权属于 Resource Server。跨模块任务要先明确调用方向、接口和验收条件。
 
+## 后端工程布局
+
+- 仓库根目录下的 `capyjara-backend/` 是后端 Maven 父工程目录，`capyjara-backend/pom.xml` 统一管理子模块；`authorization-server`、`common-web` 及后续后端服务均为该目录的直接子模块，不再放入 `backend/` 子目录。前端等非后端工程仍位于仓库根目录。
+- `common-web` 只放跨模块稳定复用的 API 响应结构与错误码契约。Authorization Server 的认证/OAuth 错误映射和其他业务域错误仍由各自模块负责；OAuth2/OIDC 协议端点不使用项目 API 响应包装。
+- 新建或修改公共响应契约时，按 [Backend Common Web Skill](../backend-common-web/SKILL.md) 处理；认证业务错误码仍按认证专题和本模块实现，不迁入 `common-web`。
+- 从仓库根目录使用 `-f capyjara-backend/pom.xml -pl authorization-server -am` 运行 Authorization Server reactor 命令；也可进入 `capyjara-backend/` 后直接指定 `-pl authorization-server -am`。修改或扩展工程前先检查顶层 POM 与子模块路径，保持各后端模块为 `capyjara-backend/` 的直接子模块。
+
 ## 开始任务前
 
 1. 阅读 `AGENTS.md`，遵守项目工具链、依赖、数据库、前后端边界和文档约束。
@@ -30,7 +37,7 @@ Authorization Server 负责 OAuth2/OIDC 协议服务、本地用户认证，以�
 ## 实施流程
 
 1. 将任务拆成可独立评审的范围，例如应用骨架、协议端点、本地认证、Redis 授权存储、Token 声明或管理 API；不要把整个 AS 一次性实现。
-2. 检查当前模块、依赖和配置后再修改。若服务尚未建立，按 `overview.md` 的工程划分创建独立应用模块；不要因模块初始化而预先创建无实际复用需求的通用模块或 Starter。
+2. 检查当前模块、依赖和配置后再修改。若服务尚未建立，按 `overview.md` 在 `capyjara-backend/` 下创建同级应用模块；不要重新引入 `backend/` 嵌套目录，也不要创建架构文档未确认的通用模块或 Starter。
 3. 实现前先根据官方 Spring Cloud 兼容矩阵核对 Spring Boot、Spring Cloud、Spring Security、Spring Session 和数据组件版本。项目使用 Spring Boot 4 时，Spring Cloud 选用兼容的 2025.1.x Release Train；`2025.0.x` 对应 Spring Boot 3.5.x，不与 Boot 4 混用。锁定实际版本后再查对应 Reference、API 和示例。
 4. Spring Authorization Server 已并入 Spring Security 7.x。Boot 4 项目优先采用 Spring Boot 管理的 Authorization Server starter 和 Spring Security 官方文档/示例，不引入与 Boot BOM 不一致的旧版独立授权服务依赖；若项目实际选用其他兼容版本，按该版本官方资料调整。
 5. 先复现最小官方授权服务流程，再做必要适配；不要照搬示例中的旧版本依赖、服务端模板页面、演示密钥或演示存储。
