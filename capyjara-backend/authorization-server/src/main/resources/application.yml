@@ -19,7 +19,7 @@ spring:
     timeout: ${AUTHORIZATION_SERVER_SESSION_TIMEOUT:PT30M}
     data:
       redis:
-        namespace: ${AUTHORIZATION_SERVER_SESSION_NAMESPACE:capyjara:authorization-server:session}
+        namespace: ${AUTHORIZATION_SERVER_SESSION_NAMESPACE:capyjara:authorization-server:session:json-v1}
 server:
   port: 9000
 authorization-server:

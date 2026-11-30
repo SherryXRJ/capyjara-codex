@@ -7,6 +7,9 @@ import com.capyjara.authorizationserver.oauth2.AuthorizationServerUserPrincipal;
 import org.springframework.security.core.CredentialsContainer;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /** Authenticated Web user identity shared by Spring Security and OIDC token customization. */
 public final class WebUserPrincipal implements UserDetails, AuthorizationServerUserPrincipal, CredentialsContainer {
@@ -17,6 +20,20 @@ public final class WebUserPrincipal implements UserDetails, AuthorizationServerU
     private final String displayName;
     private final String email;
     private final boolean enabled;
+
+    @JsonCreator
+    public WebUserPrincipal(
+            @JsonProperty("userId") int userId,
+            @JsonProperty("username") String username,
+            @JsonProperty("displayName") String displayName,
+            @JsonProperty("email") String email,
+            @JsonProperty("enabled") boolean enabled,
+            @JsonProperty("userType") AuthorizationServerUserPrincipal.UserType userType) {
+        this(userId, username, null, displayName, email, enabled);
+        if (userType != AuthorizationServerUserPrincipal.UserType.WEB) {
+            throw new IllegalArgumentException("Unsupported user type for a web user principal");
+        }
+    }
 
     public WebUserPrincipal(
             int userId, String username, String passwordHash, String displayName, String email, boolean enabled) {
@@ -29,21 +46,25 @@ public final class WebUserPrincipal implements UserDetails, AuthorizationServerU
     }
 
     @Override
+    @JsonProperty("userId")
     public int userId() {
         return userId;
     }
 
     @Override
+    @JsonProperty("userType")
     public UserType userType() {
         return UserType.WEB;
     }
 
     @Override
+    @JsonProperty("displayName")
     public String displayName() {
         return displayName;
     }
 
     @Override
+    @JsonProperty("email")
     public String email() {
         return email;
     }
@@ -54,26 +75,31 @@ public final class WebUserPrincipal implements UserDetails, AuthorizationServerU
     }
 
     @Override
+    @JsonIgnore
     public String getPassword() {
         return passwordHash;
     }
 
     @Override
+    @JsonIgnore
     public Collection<? extends GrantedAuthority> getAuthorities() {
         return List.of();
     }
 
     @Override
+    @JsonIgnore
     public boolean isAccountNonExpired() {
         return true;
     }
 
     @Override
+    @JsonIgnore
     public boolean isAccountNonLocked() {
         return true;
     }
 
     @Override
+    @JsonIgnore
     public boolean isCredentialsNonExpired() {
         return true;
     }
