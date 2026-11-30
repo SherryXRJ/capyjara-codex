@@ -20,6 +20,12 @@ Authorization Server 负责 OAuth2/OIDC 协议服务、本地用户认证，以�
 - 新建或修改公共响应契约时，按 [Backend Common Web Skill](../backend-common-web/SKILL.md) 处理；认证业务错误码仍按认证专题和本模块实现，不迁入 `common-web`。
 - 从仓库根目录使用 `-f capyjara-backend/pom.xml -pl authorization-server -am` 运行 Authorization Server reactor 命令；也可进入 `capyjara-backend/` 后直接指定 `-pl authorization-server -am`。修改或扩展工程前先检查顶层 POM 与子模块路径，保持各后端模块为 `capyjara-backend/` 的直接子模块。
 
+## Java 包结构
+
+- 本模块业务代码按技术层划分一级包：`controller`、`service`、`mapper`、`entity`。每层可按业务域增加子包，例如用户持久化使用 `mapper.user`、`entity.user`，字典管理使用 `controller.dictionary`、`service.dictionary`、`mapper.dictionary`、`entity.dictionary`。
+- 请求/响应模型放在 `dto.<业务域>`，业务异常和错误码放在 `exception.<业务域>`；跨业务域的既有认证与 OAuth2 代码沿用当前包结构。
+- 认证流程专用类保留在 `authentication`，OAuth2 协议实现保留在 `oauth2`。调整既有包结构时，仅迁移对应职责代码并同步更新包扫描与引用，不做无关的大范围重构。
+
 ## 开始任务前
 
 1. 阅读 `AGENTS.md`，遵守项目工具链、依赖、数据库、前后端边界和文档约束。
@@ -63,7 +69,9 @@ Authorization Server 负责 OAuth2/OIDC 协议服务、本地用户认证，以�
    - 此流程依赖任务 2 的存储和客户端配置，以及认证主体；真实本地登录交互、验证码和失败锁定留在任务 4。
 4. **登录、验证码与认证保护**：按认证专题接入 Spring Security 用户名/密码认证、验证码、Redis 失败锁定、Redis AS Session 和 JSON 异常处理。
    - 验收：有效凭据完成登录并建立预期 Session；错误凭据、验证码缺失/错误、达到失败阈值等场景返回约定 JSON 错误并触发对应保护；锁定在约定条件下解除；Session 可跨服务实例共享并按登出流程失效；OAuth2/OIDC 协议错误仍保持协议响应语义。
-5. **业务接口 CRUD**：按用户、客户端、字典、角色、菜单和权限专题实现本任务范围内的管理 API，不混用协议端点响应处理。
+5. **业务接口 CRUD**：按用户、字典、角色、菜单和权限专题实现本任务范围内的管理 API，不混用协议端点响应处理。首期不开发 OAuth2 Client 配置管理 API；Registered Client 使用受控 SQL 管理。
+   - 用户管理包括由管理员发起的密码重置；不提供首期自助找回密码，接口不得返回密码或密码哈希。
+   - 系统内置字典类型和值不可修改或软删除；业务代码按字典表的 `built_in_flag` 执行保护，自定义记录仍按其管理规则维护。
    - 验收：逐项验证新增、查询、更新、删除及业务约定的恢复/状态流转；参数校验、重复标识、缺失数据和无权限请求返回约定结果；软删除记录默认不出现在正常查询中，唯一标识复用及恢复冲突符合数据库约束；管理操作正确维护公共审计字段和关联数据完整性。
    - 每个接口按其实际业务范围定义测试数据和预期响应；不要求无关资源都提供相同的 CRUD 能力。
 

@@ -3,8 +3,8 @@ package com.capyjara.authorizationserver.authentication;
 import java.util.Locale;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.capyjara.authorizationserver.user.entity.SysWebUserEntity;
-import com.capyjara.authorizationserver.user.mapper.SysWebUserMapper;
+import com.capyjara.authorizationserver.entity.user.SysWebUserEntity;
+import com.capyjara.authorizationserver.mapper.user.SysWebUserMapper;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;

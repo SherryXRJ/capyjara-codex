@@ -1,6 +1,6 @@
 # 系统字典设计
 
-> 状态：设计中。本文记录系统字典类型及字典值的表结构约定；管理 API、页面交互和缓存策略留待后续讨论。
+> 状态：设计中。本文记录系统字典类型和值模型及首期管理 API 契约；前端页面交互和缓存策略留待后续讨论。
 
 ## 1. 目标与范围
 
@@ -16,6 +16,11 @@
 - 字典值的 `dict_label` 保存中文显示名称，例如“启用”“停用”。
 - 字典类型使用 `dict_name` 保存名称，`description` 保存说明。
 - 字典类型编码唯一；同一字典类型下，字典值唯一。唯一性遵循软删除规则，将 `delete_flag` 纳入唯一索引。
+- 系统内置字典类型和字典值不允许修改或软删除；新增自定义字典类型和值仍按管理接口规则维护。
+- 使用 `built_in_flag` 区分系统内置记录和自定义记录，系统初始化 SQL 将内置记录标记为 `YES`，新增自定义记录默认为 `NO`。
+- `dict_code` 和 `dict_value` 写入时去除首尾空格并转为大写；只允许以英文字母开头、后接英文字母/数字/下划线。自定义编码可修改，唯一约束负责避免重复。
+- 删除字典类型时若仍有未删除的字典值则拒绝删除，不级联删除。
+- 修改字典值编码或删除字典值前检查已知业务引用；仍被引用时拒绝变更。新增业务引用列时，须同步扩展引用检查清单。
 - 不为字典类型或字典值设置启用/停用状态。
 - 字典值提供 `sort_order`，按升序排列；数值越小越靠前。
 - 用户群体字典类型为 `USER_TYPE`，包含 `WEB`（Web 管理用户）和 `CLIENT`（移动端 C 端用户）。
@@ -33,6 +38,7 @@ CREATE TABLE `sys_dict_type` (
     `dict_code`   VARCHAR(64)  NOT NULL COMMENT '字典类型编码，如 STATUS',
     `dict_name`   VARCHAR(100) NOT NULL COMMENT '字典类型名称',
     `description` VARCHAR(500) NULL COMMENT '字典类型说明',
+    `built_in_flag` VARCHAR(3)  NOT NULL DEFAULT 'NO' COMMENT '内置标记：YES=系统内置且不可修改/删除，NO=自定义',
 
     `create_by`   INT          NOT NULL COMMENT '创建人',
     `create_at`   DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
@@ -56,6 +62,7 @@ CREATE TABLE `sys_dict_value` (
     `dict_value`    VARCHAR(64)  NOT NULL COMMENT '字典值编码，如 ENABLED',
     `dict_label`    VARCHAR(100) NOT NULL COMMENT '中文显示名称',
     `sort_order`    INT          NOT NULL DEFAULT 0 COMMENT '排序值，值越小越靠前',
+    `built_in_flag` VARCHAR(3)   NOT NULL DEFAULT 'NO' COMMENT '内置标记：YES=系统内置且不可修改/删除，NO=自定义',
 
     `create_by`     INT          NOT NULL COMMENT '创建人',
     `create_at`     DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
@@ -76,7 +83,30 @@ CREATE TABLE `sys_dict_value` (
 
 `dict_type_id` 是逻辑关联字段，不设置数据库外键。`sys_dict_value` 查询时应限定所属类型和未删除记录，并按 `sort_order` 升序返回。
 
-## 4. 已确认字典项
+更新或删除管理接口必须检查目标记录的 `built_in_flag`；值为 `YES` 时拒绝修改及软删除。系统默认字典类型和值通过初始化 SQL 显式写入 `YES`，自定义记录依赖默认值 `NO`。该标记支持业务层执行保护，不阻止拥有数据库写权限的用户直接执行 SQL；数据库触发器不作为首期方案。
+
+## 4. 首期管理 API
+
+字典管理 API 位于 Authorization Server，前缀为 `/api/admin/dictionaries`，要求已有用户完成认证；细粒度的角色权限在角色授权模块接入后补充。
+
+MySQL 建表和系统内置数据初始化使用手工脚本 `capyjara-backend/authorization-server/src/main/resources/db/schema/sys-dictionary-schema.sql`。该脚本创建字典表并幂等补齐 `STATUS`、`USER_TYPE` 及其内置值。
+
+| 方法 | 路径 | 用途 |
+|---|---|---|
+| `GET` | `/api/admin/dictionaries` | 分页查询字典类型，支持 `dictCode`、`dictName` 筛选 |
+| `POST` | `/api/admin/dictionaries` | 新增自定义字典类型 |
+| `GET` | `/api/admin/dictionaries/{dictTypeId}` | 查询字典类型详情 |
+| `PUT` | `/api/admin/dictionaries/{dictTypeId}` | 修改自定义字典类型编码、名称和说明 |
+| `DELETE` | `/api/admin/dictionaries/{dictTypeId}` | 删除无有效字典值的自定义类型；存在有效值时拒绝 |
+| `GET` | `/api/admin/dictionaries/{dictTypeId}/values` | 分页查询该类型的字典值，支持 `dictValue`、`dictLabel` 筛选 |
+| `POST` | `/api/admin/dictionaries/{dictTypeId}/values` | 新增自定义字典值 |
+| `GET` | `/api/admin/dictionaries/{dictTypeId}/values/{dictValueId}` | 查询字典值详情 |
+| `PUT` | `/api/admin/dictionaries/{dictTypeId}/values/{dictValueId}` | 修改自定义字典值编码、标签和排序 |
+| `DELETE` | `/api/admin/dictionaries/{dictTypeId}/values/{dictValueId}` | 删除未被业务数据引用的自定义值；被引用时拒绝 |
+
+列表 API 使用公共 `page`、`size` 参数及 `PageResult<T>`；所有响应使用公共 `ApiResponse<T>`。`builtInFlag` 由服务端返回但不接受客户端写入。系统内置类型和值的更新或删除返回业务错误；字典编码冲突返回 `409`；字典类型仍有值或字典值被业务引用时拒绝删除。
+
+## 5. 已确认字典项
 
 | `dict_code` | `dict_value` | `dict_label` | `sort_order` | 用途 |
 |---|---|---|---:|---|
@@ -87,9 +117,7 @@ CREATE TABLE `sys_dict_value` (
 
 每个字典类型在 `sys_dict_type` 中保存一条记录；对应字典项在 `sys_dict_value` 中分别引用该类型记录的 `id`。业务表 `user_status`、`menu_status` 保存 `STATUS` 字典值；用户群体字段保存 `USER_TYPE` 字典值。字典关联由业务代码校验，不设置数据库外键。
 
-## 5. 待讨论事项
+## 6. 待讨论事项
 
-1. 字典类型被删除时，若仍有未删除的字典值，应阻止删除，还是由业务代码一并软删除其字典值？
-2. 是否提供字典类型与字典值的管理页面/API，以及字典值删除后的恢复策略。
-3. 字典值是否允许在业务记录中持久化引用；若允许，删除或修改已被引用的值时需要怎样的保护规则。
-4. `dict_code`、`dict_value` 的大小写归一化及命名字符集校验，由后续实现约定细化。
+1. 自定义记录软删除后的恢复策略。
+2. 字典值被内置类型以外的新业务字段引用时，如何登记或实现引用检查。

@@ -1,4 +1,4 @@
-package com.capyjara.authorizationserver.user.entity;
+package com.capyjara.authorizationserver.entity.user;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;

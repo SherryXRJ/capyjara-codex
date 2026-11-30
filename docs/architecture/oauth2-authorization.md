@@ -10,7 +10,7 @@ Authorization Server 基于 Spring Authorization Server 提供标准 OAuth2/OIDC
 
 Issuer 通过 Spring Authorization Server 标准元数据/发现端点公布；启用 OIDC 时同时提供 OIDC Provider Configuration。内外部调用方经 Gateway 访问同一个规范 Issuer，具体域名和反向代理配置按部署环境确定。
 
-本服务同时承载用户、客户端、角色、菜单、权限操作及字典管理 API。业务角色权限与 OAuth2 Scope 属于不同授权层次：Scope 表达某 OAuth2 客户端本次获得的协议授权范围；细粒度角色/API 权限由 Resource Server 根据用户身份从 Redis 加载，不写入 JWT。
+本服务同时承载用户、角色、菜单、权限操作及字典管理 API。首期不提供 OAuth2 Client 配置管理页面或 API，客户端配置通过受控的数据库初始化/维护 SQL 管理。业务角色权限与 OAuth2 Scope 属于不同授权层次：Scope 表达某 OAuth2 客户端本次获得的协议授权范围；细粒度角色/API 权限由 Resource Server 根据用户身份从 Redis 加载，不写入 JWT。
 
 ## 2. 客户端与授权类型
 
@@ -20,7 +20,7 @@ Issuer 通过 Spring Authorization Server 标准元数据/发现端点公布；�
 | 移动端 | OAuth2 公共客户端，不配置 `client_secret` | 系统浏览器 Authorization Code + PKCE | 后续接入，首期保留设计 |
 | 开放平台/机器客户端 | OAuth2 机密客户端 | `client_credentials` | 首期暂缓，保留扩展空间 |
 
-客户端注册信息、获准的授权类型、回调地址、允许请求的 Scope、Consent 策略及 TokenSettings 存入 MySQL。数据库中的 Spring Authorization Server Registered Client 记录作为客户端配置的持久化事实来源；Authorization Server 使用 `JdbcRegisteredClientRepository` 从表中读取，不把生产配置仅定义在 Java 内存中的 `InMemoryRegisteredClientRepository`。Access/Refresh Token 的有效期及 Refresh Token 复用策略通过 `TokenSettings` 配置并持久化在框架客户端表的 Token Settings 字段中；后续调整应更新该数据库配置。框架表本身不提供管理页面，管理 API/更新实现方式在工程设计阶段确定。数据库 Schema 的迁移和初始化方式见第 8 节待讨论事项。
+客户端注册信息、获准的授权类型、回调地址、允许请求的 Scope、Consent 策略及 TokenSettings 存入 MySQL。数据库中的 Spring Authorization Server Registered Client 记录作为客户端配置的持久化事实来源；Authorization Server 使用 `JdbcRegisteredClientRepository` 从表中读取，不把生产配置仅定义在 Java 内存中的 `InMemoryRegisteredClientRepository`。Access/Refresh Token 的有效期及 Refresh Token 复用策略通过 `TokenSettings` 配置并持久化在框架客户端表的 Token Settings 字段中；后续调整应通过受控 SQL 更新该数据库配置。框架表本身不提供管理页面；首期明确不开发客户端配置管理 API。数据库 Schema 的迁移和初始化方式见第 8 节待讨论事项。
 
 ## 3. Scope 与 Consent
 

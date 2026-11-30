@@ -113,7 +113,9 @@ public class AuthorizationServerConfiguration {
                 authenticationManager, objectMapper, captchaChallengeService);
         http.authenticationProvider(authenticationProvider)
                 .csrf(csrf -> csrf.spa())
-                .authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll())
+                .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers("/api/admin/**").authenticated()
+                        .anyRequest().permitAll())
                 .exceptionHandling(exceptions -> exceptions
                         .defaultAuthenticationEntryPointFor((request, response, exception) -> {
                             response.setStatus(CommonApiErrorCode.UNAUTHENTICATED.httpStatus());

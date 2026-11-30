@@ -2,12 +2,15 @@ package com.capyjara.authorizationserver.web;
 
 import com.capyjara.common.web.api.ApiResponse;
 import com.capyjara.common.web.api.CommonApiErrorCode;
+import com.capyjara.authorizationserver.exception.dictionary.DictionaryApiException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.validation.BindException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -22,12 +25,20 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler({
         HttpMessageNotReadableException.class,
+        BindException.class,
+        TypeMismatchException.class,
         MethodArgumentNotValidException.class,
         HandlerMethodValidationException.class,
         MissingServletRequestParameterException.class
     })
     public ResponseEntity<ApiResponse<Void>> handleInvalidRequest(Exception exception) {
         return response(CommonApiErrorCode.INVALID_REQUEST);
+    }
+
+    @ExceptionHandler(DictionaryApiException.class)
+    public ResponseEntity<ApiResponse<Void>> handleDictionaryException(DictionaryApiException exception) {
+        return ResponseEntity.status(exception.getErrorCode().httpStatus())
+                .body(ApiResponse.failure(exception.getErrorCode()));
     }
 
     @ExceptionHandler(Exception.class)
