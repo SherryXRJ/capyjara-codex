@@ -7,7 +7,7 @@
 
 本文描述本地账号登录如何接入 Spring Security、验证码和登录失败锁定如何与认证链配合，以及项目 API 与 OAuth2/OIDC 原生协议端点的响应边界。OAuth2/OIDC 授权流程见对应专题。
 
-首期实现采用 BCrypt 密码哈希。授权请求未登录时重定向到外置配置的 Vue 登录页（本地默认 `http://localhost:5173/login`）。登录接口为 JSON `POST /api/auth/login`，字段为 `account`、`password`、`captchaId`、`captchaCode`；验证码接口路径为 `GET /api/auth/captcha`，返回验证码标识和 PNG data URI。验证码是两位数加减算术题，题目包含四个数字；JDK `BufferedImage` 负责绘图，不引入第三方验证码库。答案一次性消费，Redis TTL 默认 5 分钟且可由配置覆盖。验证码错误不计入密码失败次数。登录成功建立 Redis HttpSession；若此前存在授权请求，JSON 登录成功响应在 `data.continueUrl` 携带其继续地址。`POST /api/auth/logout` 失效当前 Session 并返回 JSON。浏览器客户端先调用 `GET /api/auth/csrf` 获取 CSRF Token，并在登录和登出请求中提交。项目自有 API 响应使用公共 `ApiResponse` 结构，协议端点除外，具体格式见[后端公共 Web 契约设计](common-web.md)。
+首期实现采用 BCrypt 密码哈希。授权请求未登录时重定向到外置配置的 Vue 登录页（本地默认 `http://localhost:5173/login`）。登录接口为 JSON `POST /api/auth/login`，字段为 `account`、`password`、`captchaId`、`captchaCode`；验证码接口路径为 `GET /api/auth/captcha`，返回验证码标识和 PNG data URI。验证码是两个 1 至 9 的个位数加减算术题，减法保证结果非负；JDK `BufferedImage` 负责绘图，不引入第三方验证码库。答案一次性消费，Redis TTL 默认 5 分钟且可由配置覆盖。验证码错误不计入密码失败次数。登录成功建立 Redis HttpSession；若此前存在授权请求，JSON 登录成功响应在 `data.continueUrl` 携带其继续地址。`POST /api/auth/logout` 失效当前 Session 并返回 JSON。浏览器客户端先调用 `GET /api/auth/csrf` 获取 CSRF Token，并在登录和登出请求中提交。项目自有 API 响应使用公共 `ApiResponse` 结构，协议端点除外，具体格式见[后端公共 Web 契约设计](common-web.md)。
 
 ## 2. 登录认证流程
 

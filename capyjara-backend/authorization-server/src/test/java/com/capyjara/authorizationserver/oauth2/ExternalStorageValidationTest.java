@@ -181,7 +181,7 @@ class ExternalStorageValidationTest {
                         (account, display_name, user_status, password_hash, create_by, update_by, delete_flag)
                     VALUES (?, ?, 'ENABLED', ?, 0, 0, 'NO')
                     """, account, "Codex External Login", passwordEncoder.encode(password));
-            redisTemplate.opsForValue().set(captchaKey, "42", TEST_TTL);
+            redisTemplate.opsForValue().set(captchaKey, "8", TEST_TTL);
 
             MvcResult login = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                             .post("/api/auth/login")
@@ -190,7 +190,7 @@ class ExternalStorageValidationTest {
                                     "account", account,
                                     "password", password,
                                     "captchaId", captchaId,
-                                    "captchaCode", "42")))
+                                    "captchaCode", "8")))
                             .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
                                     .csrf()))
                     .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())

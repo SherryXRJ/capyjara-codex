@@ -50,9 +50,20 @@ public class CaptchaChallengeService {
     }
 
     public CaptchaChallenge createChallenge() {
-        int firstOperand = secureRandom.nextInt(90) + 10;
-        int secondOperand = secureRandom.nextInt(90) + 10;
-        boolean addition = secureRandom.nextBoolean();
+        ArithmeticQuestion question = createQuestion(
+                secureRandom.nextInt(9) + 1,
+                secureRandom.nextInt(9) + 1,
+                secureRandom.nextBoolean());
+        String captchaId = UUID.randomUUID().toString();
+        redisTemplate.opsForValue().set(
+                CAPTCHA_KEY_PREFIX + captchaId, String.valueOf(question.answer()), timeToLive);
+
+        return new CaptchaChallenge(
+                captchaId,
+                "data:image/png;base64," + Base64.getEncoder().encodeToString(renderPng(question.expression())));
+    }
+
+    static ArithmeticQuestion createQuestion(int firstOperand, int secondOperand, boolean addition) {
         if (!addition && firstOperand < secondOperand) {
             int operandSwap = firstOperand;
             firstOperand = secondOperand;
@@ -61,14 +72,8 @@ public class CaptchaChallengeService {
 
         String operator = addition ? "+" : "−";
         int answer = addition ? firstOperand + secondOperand : firstOperand - secondOperand;
-        String question = firstOperand + " " + operator + " " + secondOperand + " = ?";
-        String captchaId = UUID.randomUUID().toString();
-        redisTemplate.opsForValue().set(
-                CAPTCHA_KEY_PREFIX + captchaId, String.valueOf(answer), timeToLive);
-
-        return new CaptchaChallenge(
-                captchaId,
-                "data:image/png;base64," + Base64.getEncoder().encodeToString(renderPng(question)));
+        String expression = firstOperand + " " + operator + " " + secondOperand + " = ?";
+        return new ArithmeticQuestion(expression, answer);
     }
 
     public boolean consumeAnswer(String captchaId, String submittedAnswer) {
@@ -135,4 +140,6 @@ public class CaptchaChallengeService {
     }
 
     public record CaptchaChallenge(String captchaId, String imageData) {}
+
+    record ArithmeticQuestion(String expression, int answer) {}
 }

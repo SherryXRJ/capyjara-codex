@@ -134,7 +134,7 @@ class AuthorizationServerFlowIntegrationTest {
     @BeforeEach
     void configureProtocolStores() {
         authorizations.clear();
-        when(captchaChallengeService.consumeAnswer("test-captcha", "1234")).thenReturn(true);
+        when(captchaChallengeService.consumeAnswer("test-captcha", "8")).thenReturn(true);
         when(loginAttemptService.isLocked(anyString())).thenReturn(false);
         if (registeredClientRepository.findById(CLIENT_DATABASE_ID) == null) {
             registeredClientRepository.save(client);
@@ -272,7 +272,7 @@ class AuthorizationServerFlowIntegrationTest {
 
     @Test
     void rejectsInvalidCaptchaWithoutCountingPasswordFailure() throws Exception {
-        when(captchaChallengeService.consumeAnswer("test-captcha", "0000")).thenReturn(false);
+        when(captchaChallengeService.consumeAnswer("test-captcha", "0")).thenReturn(false);
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -280,7 +280,7 @@ class AuthorizationServerFlowIntegrationTest {
                                 "account", testUser.getUsername(),
                                 "password", "flow-test-password",
                                 "captchaId", "test-captcha",
-                                "captchaCode", "0000")))
+                                "captchaCode", "0")))
                         .with(csrf()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("CAPTCHA_INVALID"))
@@ -297,7 +297,7 @@ class AuthorizationServerFlowIntegrationTest {
                                 "account", testUser.getUsername(),
                                 "password", "wrong-password",
                                 "captchaId", "test-captcha",
-                                "captchaCode", "1234")))
+                                "captchaCode", "8")))
                         .with(csrf()))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
@@ -315,7 +315,7 @@ class AuthorizationServerFlowIntegrationTest {
                                 "account", testUser.getUsername(),
                                 "password", "flow-test-password",
                                 "captchaId", "test-captcha",
-                                "captchaCode", "1234")))
+                                "captchaCode", "8")))
                         .with(csrf()))
                 .andExpect(status().is(423))
                 .andExpect(jsonPath("$.code").value("ACCOUNT_LOCKED"));
@@ -397,7 +397,7 @@ class AuthorizationServerFlowIntegrationTest {
                                 "account", testUser.getUsername(),
                                 "password", "flow-test-password",
                                 "captchaId", "test-captcha",
-                                "captchaCode", "1234")))
+                                "captchaCode", "8")))
                         .with(csrf())
                         .session(session))
                 .andExpect(status().isOk())
