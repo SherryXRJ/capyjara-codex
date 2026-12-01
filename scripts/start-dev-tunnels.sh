@@ -49,11 +49,15 @@ SSH_USER="$(read_env_value SSH_USER)"
 SSH_PORT="$(read_env_value SSH_PORT)"
 SSH_KEY_PATH="$(read_env_value SSH_KEY_PATH)"
 MYSQL_LOCAL_PORT="$(read_env_value MYSQL_LOCAL_PORT)"
+MYSQL_REMOTE_HOST="$(read_env_value MYSQL_REMOTE_HOST)"
 MYSQL_REMOTE_PORT="$(read_env_value MYSQL_REMOTE_PORT)"
 REDIS_LOCAL_PORT="$(read_env_value REDIS_LOCAL_PORT)"
+REDIS_REMOTE_HOST="$(read_env_value REDIS_REMOTE_HOST)"
 REDIS_REMOTE_PORT="$(read_env_value REDIS_REMOTE_PORT)"
 
 SSH_PORT="${SSH_PORT:-22}"
+MYSQL_REMOTE_HOST="${MYSQL_REMOTE_HOST:-127.0.0.1}"
+REDIS_REMOTE_HOST="${REDIS_REMOTE_HOST:-127.0.0.1}"
 if [[ -z "${SSH_HOST}" || -z "${SSH_USER}" ]]; then
   echo "SSH_HOST and SSH_USER must be set in .env" >&2
   exit 2
@@ -76,8 +80,8 @@ SSH_ARGS=(
   -o ServerAliveInterval=30
   -o ServerAliveCountMax=3
   -p "${SSH_PORT}"
-  -L "127.0.0.1:${MYSQL_LOCAL_PORT}:127.0.0.1:${MYSQL_REMOTE_PORT}"
-  -L "127.0.0.1:${REDIS_LOCAL_PORT}:127.0.0.1:${REDIS_REMOTE_PORT}"
+  -L "127.0.0.1:${MYSQL_LOCAL_PORT}:${MYSQL_REMOTE_HOST}:${MYSQL_REMOTE_PORT}"
+  -L "127.0.0.1:${REDIS_LOCAL_PORT}:${REDIS_REMOTE_HOST}:${REDIS_REMOTE_PORT}"
 )
 
 if [[ -n "${SSH_KEY_PATH}" ]]; then
