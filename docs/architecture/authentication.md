@@ -83,7 +83,18 @@ sequenceDiagram
 - `@RestControllerAdvice` 不处理 Spring Security Filter 链阶段的异常；该阶段继续使用 Security 的认证入口、拒绝访问处理器和登录 Filter Handler。
 - Authorization Server 自有 API 响应的详细字段、通用错误码及 HTTP 状态由[后端公共 Web 契约设计](common-web.md)定义。
 
-所有自有 API 响应遵循 `{ "code": "...", "message": "...", "data": ... }`。登录失败时 `data` 为 `null`：格式错误的 JSON 登录请求为 HTTP 400 / `INVALID_REQUEST`；验证码答案错误为 HTTP 400 / `CAPTCHA_INVALID`；账号密码错误为 HTTP 401 / `INVALID_CREDENTIALS`；账号被禁用或锁定为 HTTP 423 / `ACCOUNT_LOCKED`。成功响应为 HTTP 200，用户基本资料和可选的 `continueUrl` 位于 `data`。验证码接口的 `{ "captchaId": "...", "imageData": "data:image/png;base64,..." }` 和 CSRF Token 对象也都位于 `data` 中。错误码及其消息由 Authorization Server 认证域错误码提供；通用请求错误、未认证、无权限和意外服务端错误使用 `common-web` 定义的 `INVALID_REQUEST`、`UNAUTHENTICATED`、`ACCESS_DENIED` 和 `INTERNAL_ERROR`。
+自有 API 响应的 `code` 使用整数。成功返回 HTTP 200 / JSON `code=200`，用户基本资料和可选的 `continueUrl` 位于 `data`。验证码接口的 `captchaId`、PNG `imageData` 和 CSRF Token 对象也位于各自响应的 `data` 中。登录 JSON 格式错误、必填字段缺失使用公共 `INVALID_REQUEST=10001`，HTTP 状态为 200。数据库或 Redis 故障等未预期异常使用公共 `INTERNAL_ERROR=500`，HTTP 状态为 500 或适用的 5xx。
+
+自定义登录失败使用认证模块的 `AuthenticationApiErrorCode`，预留独立号段 `50000–59999`。以下结果统一返回 HTTP 200，`data=null`。
+
+| Code | 枚举名称 | 默认 message | 场景 |
+|---|---|---|---|
+| 50001 | CAPTCHA_INVALID | 验证码错误或已过期，请重新获取 | 验证码缺失、错误、过期或已消费 |
+| 50002 | INVALID_CREDENTIALS | 账号或密码错误 | 账号不存在或密码错误 |
+| 50003 | ACCOUNT_LOCKED | 账号已锁定，请稍后重试 | 达到登录失败锁定阈值 |
+| 50004 | ACCOUNT_DISABLED | 账号不可用，请联系管理员 | 凭据验证通过后账号处于停用状态 |
+
+账号不存在与密码错误共用同一码和消息。请求字段校验失败使用公共无效请求码，验证码本身无效使用 `50001`。锁定判断保留认证保护流程，停用提示在凭据验证通过后返回。受保护 API 的未认证、权限不足和 CSRF 拒绝继续按公共契约使用 Security 的 401/403 状态。整数业务码已在公共响应和认证处理器中实现。
 
 Security Filter 链中的异常不会由 MVC 的 `@RestControllerAdvice` 统一捕获，因此 Filter 阶段需要使用 Security 对应的失败处理器。MVC Advice 对请求解析、校验和服务端意外异常返回统一 API 响应；异常详情只记入服务端日志，不返回客户端。使用 Spring Boot 提供的 JSON 与 `ObjectMapper` 支持，不额外建立一套 Security 专属 JSON 序列化配置。若 Vue 使用 JSON 格式提交登录请求，Security 登录过滤器须按 JSON 解析认证字段。
 

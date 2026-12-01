@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.LockedException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.FactorGrantedAuthority;
@@ -58,14 +59,14 @@ public class WebUserAuthenticationProvider implements AuthenticationProvider {
             loginAttemptService.recordFailure(account, failureThreshold, lockDuration);
             throw new BadCredentialsException(AuthenticationApiErrorCode.INVALID_CREDENTIALS.message());
         }
-        if (!user.isEnabled()) {
-            throw new LockedException(AuthenticationApiErrorCode.ACCOUNT_LOCKED.message());
-        }
         if (!passwordEncoder.matches(String.valueOf(authentication.getCredentials()), user.getPassword())) {
             loginAttemptService.recordFailure(account, failureThreshold, lockDuration);
             throw new BadCredentialsException(AuthenticationApiErrorCode.INVALID_CREDENTIALS.message());
         }
 
+        if (!user.isEnabled()) {
+            throw new DisabledException(AuthenticationApiErrorCode.ACCOUNT_DISABLED.message());
+        }
         loginAttemptService.clear(account);
         return UsernamePasswordAuthenticationToken.authenticated(
                 user,

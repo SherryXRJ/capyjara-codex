@@ -118,13 +118,13 @@ public class AuthorizationServerConfiguration {
                         .anyRequest().permitAll())
                 .exceptionHandling(exceptions -> exceptions
                         .defaultAuthenticationEntryPointFor((request, response, exception) -> {
-                            response.setStatus(CommonApiErrorCode.UNAUTHENTICATED.httpStatus());
+                            response.setStatus(401);
                             response.setContentType("application/json");
                             objectMapper.writeValue(response.getOutputStream(), ApiResponse.failure(
                                     CommonApiErrorCode.UNAUTHENTICATED));
                         }, apiMatcher)
                         .defaultAccessDeniedHandlerFor((request, response, exception) -> {
-                            response.setStatus(CommonApiErrorCode.ACCESS_DENIED.httpStatus());
+                            response.setStatus(403);
                             response.setContentType("application/json");
                             objectMapper.writeValue(response.getOutputStream(), ApiResponse.failure(
                                     CommonApiErrorCode.ACCESS_DENIED));

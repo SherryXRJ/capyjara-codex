@@ -12,7 +12,6 @@ import com.capyjara.authorizationserver.service.dictionary.DictionaryManagementS
 import com.capyjara.common.web.api.ApiResponse;
 import com.capyjara.common.web.api.page.PageResult;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -43,7 +42,7 @@ public class DictionaryManagementController {
     @PostMapping
     public ResponseEntity<ApiResponse<DictionaryTypeResponse>> createType(
             @Valid @RequestBody CreateDictionaryTypeRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
+        return ResponseEntity.ok()
                 .body(ApiResponse.success(dictionaryManagementService.createType(request)));
     }
 
@@ -76,7 +75,7 @@ public class DictionaryManagementController {
     public ResponseEntity<ApiResponse<DictionaryValueResponse>> createValue(
             @PathVariable int dictTypeId,
             @Valid @RequestBody CreateDictionaryValueRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
+        return ResponseEntity.ok()
                 .body(ApiResponse.success(dictionaryManagementService.createValue(dictTypeId, request)));
     }
 

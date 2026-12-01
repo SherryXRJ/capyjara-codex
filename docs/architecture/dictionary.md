@@ -104,7 +104,7 @@ MySQL 建表和系统内置数据初始化使用手工脚本 `capyjara-backend/a
 | `PUT` | `/api/admin/dictionaries/{dictTypeId}/values/{dictValueId}` | 修改自定义字典值编码、标签和排序 |
 | `DELETE` | `/api/admin/dictionaries/{dictTypeId}/values/{dictValueId}` | 删除未被业务数据引用的自定义值；被引用时拒绝 |
 
-列表 API 使用公共 `page`、`size` 参数及 `PageResult<T>`；所有响应使用公共 `ApiResponse<T>`。`builtInFlag` 由服务端返回但不接受客户端写入。系统内置类型和值的更新或删除返回业务错误；字典编码冲突返回 `409`；字典类型仍有值或字典值被业务引用时拒绝删除。
+列表 API 使用公共 `page`、`size` 参数及 `PageResult<T>`；所有响应使用公共 `ApiResponse<T>`，HTTP 状态和整数业务码遵循 [公共 Web 契约](common-web.md)。`builtInFlag` 由服务端返回但不接受客户端写入。系统内置类型和值的更新或删除返回业务错误；字典编码冲突返回 HTTP 200 和字典专属整数业务码；字典类型仍有值或字典值被业务引用时拒绝删除。
 
 ## 5. 已确认字典项
 
@@ -121,3 +121,19 @@ MySQL 建表和系统内置数据初始化使用手工脚本 `capyjara-backend/a
 
 1. 自定义记录软删除后的恢复策略。
 2. 字典值被内置类型以外的新业务字段引用时，如何登记或实现引用检查。
+
+
+## 7. 首期业务错误码
+
+以下枚举由 Authorization Server 维护，业务拒绝统一返回 HTTP 200 和对应整数 code，失败 data 为 null。
+
+| Code | 枚举名称 | 默认 message |
+|---|---|---|
+| 20001 | INVALID_DICTIONARY_CODE | 字典编码须以英文字母开头，且仅包含英文字母、数字和下划线 |
+| 20002 | DICTIONARY_TYPE_NOT_FOUND | 字典类型不存在 |
+| 20003 | DICTIONARY_VALUE_NOT_FOUND | 字典值不存在 |
+| 20004 | DICTIONARY_TYPE_CODE_EXISTS | 字典类型编码已存在 |
+| 20005 | DICTIONARY_VALUE_EXISTS | 该类型下的字典值编码已存在 |
+| 20006 | BUILT_IN_DICTIONARY_IMMUTABLE | 系统内置字典不允许修改或删除 |
+| 20007 | DICTIONARY_TYPE_HAS_VALUES | 字典类型仍包含有效字典值 |
+| 20008 | DICTIONARY_VALUE_IN_USE | 字典值已被业务数据引用 |

@@ -37,7 +37,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(DictionaryApiException.class)
     public ResponseEntity<ApiResponse<Void>> handleDictionaryException(DictionaryApiException exception) {
-        return ResponseEntity.status(exception.getErrorCode().httpStatus())
+        return ResponseEntity.ok()
                 .body(ApiResponse.failure(exception.getErrorCode()));
     }
 
@@ -53,6 +53,6 @@ public class ApiExceptionHandler {
     }
 
     private static ResponseEntity<ApiResponse<Void>> response(CommonApiErrorCode errorCode) {
-        return ResponseEntity.status(errorCode.httpStatus()).body(ApiResponse.failure(errorCode));
+        return ResponseEntity.status(errorCode == CommonApiErrorCode.INTERNAL_ERROR ? 500 : 200).body(ApiResponse.failure(errorCode));
     }
 }

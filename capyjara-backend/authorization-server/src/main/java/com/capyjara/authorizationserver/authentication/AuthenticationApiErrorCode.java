@@ -2,30 +2,23 @@ package com.capyjara.authorizationserver.authentication;
 
 import com.capyjara.common.web.api.ApiErrorCode;
 
-/** Authentication-specific API errors; these stay in the Authorization Server module. */
 public enum AuthenticationApiErrorCode implements ApiErrorCode {
-    CAPTCHA_INVALID("CAPTCHA_INVALID", 400, "CAPTCHA is invalid or expired"),
-    INVALID_CREDENTIALS("INVALID_CREDENTIALS", 401, "Invalid account or password"),
-    ACCOUNT_LOCKED("ACCOUNT_LOCKED", 423, "Account is temporarily unavailable");
+    CAPTCHA_INVALID(50001, "验证码错误或已过期，请重新获取"),
+    INVALID_CREDENTIALS(50002, "账号或密码错误"),
+    ACCOUNT_LOCKED(50003, "账号已锁定，请稍后重试"),
+    ACCOUNT_DISABLED(50004, "账号不可用，请联系管理员");
 
-    private final String code;
-    private final int httpStatus;
+    private final int code;
     private final String message;
 
-    AuthenticationApiErrorCode(String code, int httpStatus, String message) {
+    AuthenticationApiErrorCode(int code, String message) {
         this.code = code;
-        this.httpStatus = httpStatus;
         this.message = message;
     }
 
     @Override
-    public String code() {
+    public int code() {
         return code;
-    }
-
-    @Override
-    public int httpStatus() {
-        return httpStatus;
     }
 
     @Override

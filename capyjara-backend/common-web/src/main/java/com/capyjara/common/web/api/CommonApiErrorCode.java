@@ -1,30 +1,22 @@
 package com.capyjara.common.web.api;
 
-/** Generic API errors that are shared by backend modules. */
 public enum CommonApiErrorCode implements ApiErrorCode {
-    UNAUTHENTICATED("UNAUTHENTICATED", 401, "Authentication required"),
-    ACCESS_DENIED("ACCESS_DENIED", 403, "Access denied"),
-    INVALID_REQUEST("INVALID_REQUEST", 400, "Invalid request"),
-    INTERNAL_ERROR("INTERNAL_ERROR", 500, "Internal server error");
+    UNAUTHENTICATED(10002, "请先登录"),
+    ACCESS_DENIED(10003, "无权执行此操作"),
+    INVALID_REQUEST(10001, "请求参数不合法"),
+    INTERNAL_ERROR(500, "服务暂时不可用，请稍后重试");
 
-    private final String code;
-    private final int httpStatus;
+    private final int code;
     private final String message;
 
-    CommonApiErrorCode(String code, int httpStatus, String message) {
+    CommonApiErrorCode(int code, String message) {
         this.code = code;
-        this.httpStatus = httpStatus;
         this.message = message;
     }
 
     @Override
-    public String code() {
+    public int code() {
         return code;
-    }
-
-    @Override
-    public int httpStatus() {
-        return httpStatus;
     }
 
     @Override

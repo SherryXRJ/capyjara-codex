@@ -195,7 +195,7 @@ class ExternalStorageValidationTest {
                                     .csrf()))
                     .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
                     .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.code")
-                            .value("OK"))
+                            .value(200))
                     .andReturn();
 
             Cookie sessionCookie = login.getResponse().getCookie("SESSION");

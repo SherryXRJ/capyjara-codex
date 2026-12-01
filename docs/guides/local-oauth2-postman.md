@@ -50,6 +50,8 @@ printf '\n'
 
 在 Postman Settings 中关闭自动跟随重定向，或在单个授权请求中关闭 Follow redirects，以便读取授权码回调的 `Location` 响应头。保持同一个 Postman Cookie Jar，所有请求都使用 `localhost` 这个相同主机名。
 
+项目自有 API 的成功响应使用整数 `code=200`。登录的预期失败使用 HTTP 200，验证码无效为 50001、账号密码错误为 50002、锁定为 50003、停用为 50004；请求参数无效为 10001。请同时检查响应体 code，具体规则见 [认证专题](../architecture/authentication.md)。OAuth2/OIDC 端点按协议判断 HTTP 状态和响应字段。
+
 ## 请求顺序
 
 下面的 cURL 可逐条导入 Postman（Import → Raw text）。Postman 对相同主机自动保存和发送 `SESSION`、`XSRF-TOKEN` Cookie。

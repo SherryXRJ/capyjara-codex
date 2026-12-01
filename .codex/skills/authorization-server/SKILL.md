@@ -26,6 +26,16 @@ Authorization Server 负责 OAuth2/OIDC 协议服务、本地用户认证，以�
 - 请求/响应模型放在 `dto.<业务域>`，业务异常和错误码放在 `exception.<业务域>`；跨业务域的既有认证与 OAuth2 代码沿用当前包结构。
 - 认证流程专用类保留在 `authentication`，OAuth2 协议实现保留在 `oauth2`。调整既有包结构时，仅迁移对应职责代码并同步更新包扫描与引用，不做无关的大范围重构。
 
+## API 响应整数码迁移
+
+整数业务码已实现。维护时联合使用 Backend Common Web Skill，并读取 [公共响应契约](../../../docs/architecture/common-web.md) 与 [认证响应定义](../../../docs/architecture/authentication.md)。
+
+- 自有 API 使用整数 `code`，成功为 200、系统异常为 500。公共码位于 common-web，字典、用户、角色权限和认证领域错误归本模块，使用公共契约登记的独立号段。
+- `AuthenticationApiErrorCode` 按认证专题定义 50001 验证码无效、50002 凭据错误、50003 锁定、50004 停用及其中文消息。认证专题是具体码值和消息的唯一来源。
+- 自定义登录的上述预期失败返回 HTTP 200，data=null。账号不存在和密码错误共用凭据错误码，停用提示在凭据验证通过后返回。JSON 解析与必填字段校验失败使用公共 INVALID_REQUEST。
+- 同步调整字典 Controller、MVC Advice、JSON 登录 Filter 和 Security Handler 的调用。管理 API 未认证、权限不足和 CSRF 拒绝按公共契约保留 Security 状态，OAuth2/OIDC 按协议响应。
+- 验收覆盖成功 code=200、认证四种专属错误、公共参数错误、系统故障 code=500、Security 401/403 和协议响应边界，并核对会话建立、验证码消费、失败计数及锁定行为。
+
 ## 开始任务前
 
 1. 阅读 `AGENTS.md`，遵守项目工具链、依赖、数据库、前后端边界和文档约束。

@@ -282,8 +282,8 @@ class AuthorizationServerFlowIntegrationTest {
                                 "captchaId", "test-captcha",
                                 "captchaCode", "0")))
                         .with(csrf()))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("CAPTCHA_INVALID"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(50001))
                 .andExpect(jsonPath("$.data").doesNotExist());
 
         verify(loginAttemptService, never()).recordFailure(anyString(), any(Integer.class), any(Duration.class));
@@ -299,8 +299,8 @@ class AuthorizationServerFlowIntegrationTest {
                                 "captchaId", "test-captcha",
                                 "captchaCode", "8")))
                         .with(csrf()))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(50002));
 
         verify(loginAttemptService).recordFailure(testUser.getUsername(), 5, Duration.ofMinutes(30));
     }
@@ -317,8 +317,8 @@ class AuthorizationServerFlowIntegrationTest {
                                 "captchaId", "test-captcha",
                                 "captchaCode", "8")))
                         .with(csrf()))
-                .andExpect(status().is(423))
-                .andExpect(jsonPath("$.code").value("ACCOUNT_LOCKED"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(50003));
 
         verify(loginAttemptService, never()).recordFailure(anyString(), any(Integer.class), any(Duration.class));
     }
@@ -329,8 +329,8 @@ class AuthorizationServerFlowIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{invalid-json")
                         .with(csrf()))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(10001));
     }
 
     @Test
@@ -339,9 +339,63 @@ class AuthorizationServerFlowIntegrationTest {
 
         mockMvc.perform(post("/api/auth/logout").with(csrf()).session(session))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("OK"));
+                .andExpect(jsonPath("$.code").value(200));
 
         org.assertj.core.api.Assertions.assertThat(session.isInvalid()).isTrue();
+    }
+
+    @Test
+    void securityResponsesKeepHttpStatusAndNumericCode() throws Exception {
+        mockMvc.perform(get("/api/admin/dictionaries"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(10002));
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(10003));
+    }
+
+    @Test
+    void loginStorageFailureReturnsSystemError() throws Exception {
+        when(loginAttemptService.isLocked(anyString()))
+                .thenThrow(new org.springframework.dao.DataAccessResourceFailureException("test storage failure"));
+        performLogin("flow-test-user", "flow-test-password", 500, 500);
+    }
+
+    @Test
+    void disabledAccountIsReportedOnlyAfterPasswordMatches() throws Exception {
+        performLogin("disabled-user", "wrong-password", 200, 50002);
+        performLogin("disabled-user", "flow-test-password", 200, 50004);
+    }
+
+    @Test
+    void missingAccountReturnsInvalidRequestWithoutConsumingCaptcha() throws Exception {
+        mockMvc.perform(post("/api/auth/login").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"test\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(10001));
+        verify(captchaChallengeService, never()).consumeAnswer(any(), any());
+    }
+
+    @Test
+    void businessValidationReturnsHttp200WithNumericCode() throws Exception {
+        mockMvc.perform(post("/api/admin/dictionaries")
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(testUser))
+                        .with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(10001));
+    }
+
+    private void performLogin(String account, String password, int httpStatus, int code) throws Exception {
+        mockMvc.perform(post("/api/auth/login").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "account", account, "password", password,
+                                "captchaId", "test-captcha", "captchaCode", "8"))))
+                .andExpect(status().is(httpStatus))
+                .andExpect(jsonPath("$.code").isNumber())
+                .andExpect(jsonPath("$.code").value(code));
     }
 
     private String requestAuthorizationCode(String challenge, String challengeMethod) throws Exception {
@@ -529,7 +583,13 @@ class AuthorizationServerFlowIntegrationTest {
         @Bean
         @Primary
         UserDetailsService flowTestUserDetailsService() {
-            return username -> new TestUser();
+            return username -> {
+                if ("disabled-user".equals(username)) {
+                    return org.springframework.security.core.userdetails.User.withUsername(username)
+                            .password(TestUser.PASSWORD_HASH).disabled(true).authorities("ROLE_USER").build();
+                }
+                return new TestUser();
+            };
         }
     }
 }

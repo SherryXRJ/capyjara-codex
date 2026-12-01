@@ -12,6 +12,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.LockedException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -57,7 +60,7 @@ public class JsonLoginAuthenticationFilter extends AbstractAuthenticationProcess
         });
         setAuthenticationFailureHandler((request, response, exception) -> {
             ApiErrorCode errorCode = mapErrorCode(exception);
-            response.setStatus(errorCode.httpStatus());
+            response.setStatus(errorCode == CommonApiErrorCode.INTERNAL_ERROR ? 500 : 200);
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             objectMapper.writeValue(response.getOutputStream(), ApiResponse.failure(errorCode));
         });
@@ -76,17 +79,25 @@ public class JsonLoginAuthenticationFilter extends AbstractAuthenticationProcess
         if (loginRequest == null) {
             throw new InvalidLoginRequestException();
         }
-        if (!captchaChallengeService.consumeAnswer(loginRequest.captchaId(), loginRequest.captchaCode())) {
-            throw new CaptchaInvalidException();
+        if (loginRequest.account() == null || loginRequest.account().isBlank()
+                || loginRequest.password() == null || loginRequest.password().isBlank()) {
+            throw new InvalidLoginRequestException();
         }
-        if (loginRequest.account() == null || loginRequest.password() == null) {
-            throw new org.springframework.security.authentication.BadCredentialsException(
-                    AuthenticationApiErrorCode.INVALID_CREDENTIALS.message());
+        try {
+            if (!captchaChallengeService.consumeAnswer(loginRequest.captchaId(), loginRequest.captchaCode())) {
+                throw new CaptchaInvalidException();
+            }
+        } catch (org.springframework.dao.DataAccessException exception) {
+            throw new InternalAuthenticationServiceException("CAPTCHA storage unavailable", exception);
         }
         UsernamePasswordAuthenticationToken authenticationRequest = UsernamePasswordAuthenticationToken.unauthenticated(
                 loginRequest.account(), loginRequest.password());
         authenticationRequest.setDetails(authenticationDetailsSource.buildDetails(request));
-        return getAuthenticationManager().authenticate(authenticationRequest);
+        try {
+            return getAuthenticationManager().authenticate(authenticationRequest);
+        } catch (org.springframework.dao.DataAccessException exception) {
+            throw new InternalAuthenticationServiceException("Authentication storage unavailable", exception);
+        }
     }
 
     private record LoginRequest(String account, String password, String captchaId, String captchaCode) {}
@@ -104,6 +115,12 @@ public class JsonLoginAuthenticationFilter extends AbstractAuthenticationProcess
         if (exception instanceof LockedException) {
             return AuthenticationApiErrorCode.ACCOUNT_LOCKED;
         }
-        return AuthenticationApiErrorCode.INVALID_CREDENTIALS;
+        if (exception instanceof DisabledException) {
+            return AuthenticationApiErrorCode.ACCOUNT_DISABLED;
+        }
+        if (exception instanceof BadCredentialsException) {
+            return AuthenticationApiErrorCode.INVALID_CREDENTIALS;
+        }
+        return CommonApiErrorCode.INTERNAL_ERROR;
     }
 }
