@@ -70,6 +70,8 @@ capyjara-codex/
 
 `capyjara-backend/pom.xml` 是后端 Maven 聚合父 POM，负责 Spring BOM、编译基线、插件和子模块管理，不承载业务代码。业务服务与公共聚合模块 common 是该父工程的直接子模块；各公共模块继承 common/pom.xml，各服务仍按需声明具体公共模块依赖和运行配置。`common-web` 只承载跨模块的 JSON 响应和通用错误码契约，详细定义见[后端公共 Web 契约设计](common-web.md)；认证、OAuth2/OIDC 及其他业务域的错误映射仍由所属服务维护。common-cache 的职责见 [公共缓存设计](cache.md)，业务使用 JetCache 原生注解和 API。其他公共能力暂不预建大量 Starter；待端到端闭环完成、重复能力和稳定 API 边界明确后，再按真实复用需求提取，例如 Resource Server JWT 与 Redis 权限解析自动配置。业务模型和服务内部实现不因同仓库而跨服务共享。
 
+后端业务持久化遵循 [后端持久化分层约定](backend-persistence.md)：Service 可直接使用单表 Mapper；需要组合多个 Mapper 时增加 Repository。分页结果使用 MyBatis-Plus `Page`，由 Service 转换为公共分页响应。
+
 ## 4. 第一阶段浏览器流程
 
 1. 浏览器通过 Nginx 访问 Gateway/BFF；BFF 检查自己的应用 Session。

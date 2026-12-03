@@ -10,6 +10,7 @@
 
 - [整体架构总览](overview.md)：系统目标、服务边界、部署入口和第一阶段浏览器登录闭环。
 - [后端公共 Web 契约设计](common-web.md)：跨后端模块复用的 JSON 响应结构、错误码契约和职责边界。
+- [后端持久化分层约定](backend-persistence.md)：Service、聚合 Repository、单表 Mapper、Mapper XML 及分页类型流转。
 - [后端公共缓存设计](cache.md)：JetCache + Redis 统一业务缓存、精简 common-cache 职责及接入约定。
 - [用户与账号模型](users.md)：Web 管理用户与移动端 C 端用户的边界及账号生命周期讨论，不涵盖认证授权流程。
 - [系统字典设计](dictionary.md)：字典类型、字典值的数据模型及其约束。

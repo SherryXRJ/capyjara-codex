@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.capyjara.authorizationserver.mapper.permission.SysPermissionActionMapper">
+
+    <select id="selectPageByCondition"
+            resultType="com.capyjara.authorizationserver.entity.permission.SysPermissionActionEntity">
+        SELECT id,
+               action_code AS actionCode,
+               action_name AS actionName,
+               description,
+               sort_order AS sortOrder,
+               built_in_flag AS builtInFlag,
+               create_by AS createBy,
+               create_at AS createAt,
+               update_by AS updateBy,
+               update_at AS updateAt,
+               delete_at AS deleteAt,
+               delete_flag AS deleteFlag
+        FROM sys_permission_action
+        WHERE delete_flag = 'NO'
+        <if test="actionCode != null and actionCode != ''">
+            AND action_code LIKE CONCAT('%', #{actionCode}, '%')
+        </if>
+        <if test="actionName != null and actionName != ''">
+            AND action_name LIKE CONCAT('%', #{actionName}, '%')
+        </if>
+        ORDER BY sort_order ASC, id ASC
+    </select>
+
+    <select id="countByActionCode" resultType="long">
+        SELECT COUNT(*)
+        FROM sys_permission_action
+        WHERE action_code = #{actionCode}
+          AND delete_flag = 'NO'
+        <if test="excludedActionId != null">
+            AND id != #{excludedActionId}
+        </if>
+    </select>
+
+    <select id="selectActiveByIdForUpdate"
+            resultType="com.capyjara.authorizationserver.entity.permission.SysPermissionActionEntity">
+        SELECT id,
+               action_code AS actionCode,
+               action_name AS actionName,
+               description,
+               sort_order AS sortOrder,
+               built_in_flag AS builtInFlag,
+               create_by AS createBy,
+               create_at AS createAt,
+               update_by AS updateBy,
+               update_at AS updateAt,
+               delete_at AS deleteAt,
+               delete_flag AS deleteFlag
+        FROM sys_permission_action
+        WHERE id = #{id}
+          AND delete_flag = 'NO'
+        FOR UPDATE
+    </select>
+
+    <select id="countActiveMenuReferences" resultType="long">
+        SELECT COUNT(*)
+        FROM sys_menu_action
+        WHERE action_id = #{actionId}
+          AND delete_flag = 'NO'
+    </select>
+
+    <update id="updateActionDetails">
+        UPDATE sys_permission_action
+        SET action_name = #{actionName},
+            description = #{description},
+            sort_order = #{sortOrder},
+            update_by = #{actorId},
+            update_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id}
+          AND delete_flag = 'NO'
+    </update>
+
+    <update id="softDeleteById">
+        UPDATE sys_permission_action
+        SET delete_flag = NULL,
+            delete_at = CURRENT_TIMESTAMP(3),
+            update_by = #{actorId},
+            update_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id}
+          AND delete_flag = 'NO'
+    </update>
+</mapper>

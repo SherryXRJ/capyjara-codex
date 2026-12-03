@@ -8,6 +8,8 @@
 
 本文只讨论字典数据模型，不涵盖用户、角色、权限以及登录认证流程。
 
+字典管理与缓存实现遵循 [后端持久化分层约定](backend-persistence.md)：字典 Repository 聚合类型和值 Mapper，Service 负责业务规则；分页 Repository 返回 MyBatis-Plus `Page`，Service 转换为公共 `PageResult`。
+
 ## 2. 已确认的设计
 
 - 字典拆分为**字典类型表**和**字典值表**。
@@ -20,7 +22,7 @@
 - 使用 `built_in_flag` 区分系统内置记录和自定义记录，系统初始化 SQL 将内置记录标记为 `YES`，新增自定义记录默认为 `NO`。
 - `dict_code` 和 `dict_value` 写入时去除首尾空格并转为大写；只允许以英文字母开头、后接英文字母/数字/下划线。自定义编码可修改，唯一约束负责避免重复。
 - 删除字典类型时若仍有未删除的字典值则拒绝删除，不级联删除。
-- 修改字典值编码或删除字典值前检查已知业务引用；仍被引用时拒绝变更。新增业务引用列时，须同步扩展引用检查清单。
+- 修改或删除字典值时不检查业务数据引用。删除字典值前由管理端弹窗提醒：已保存该编码的业务数据不会自动同步修改；用户确认后继续软删除。
 - 不为字典类型或字典值设置启用/停用状态。
 - 字典值提供 `sort_order`，按升序排列；数值越小越靠前。
 - 用户群体字典类型为 `USER_TYPE`，包含 `WEB`（Web 管理用户）和 `CLIENT`（移动端 C 端用户）。
@@ -102,9 +104,9 @@ MySQL 建表和系统内置数据初始化使用手工脚本 `capyjara-backend/a
 | `POST` | `/api/admin/dictionaries/{dictTypeId}/values` | 新增自定义字典值 |
 | `GET` | `/api/admin/dictionaries/{dictTypeId}/values/{dictValueId}` | 查询字典值详情 |
 | `PUT` | `/api/admin/dictionaries/{dictTypeId}/values/{dictValueId}` | 修改自定义字典值编码、标签和排序 |
-| `DELETE` | `/api/admin/dictionaries/{dictTypeId}/values/{dictValueId}` | 删除未被业务数据引用的自定义值；被引用时拒绝 |
+| `DELETE` | `/api/admin/dictionaries/{dictTypeId}/values/{dictValueId}` | 软删除自定义值；业务引用不做后端校验 |
 
-列表 API 使用公共 `page`、`size` 参数及 `PageResult<T>`；所有响应使用公共 `ApiResponse<T>`，HTTP 状态和整数业务码遵循 [公共 Web 契约](common-web.md)。`builtInFlag` 由服务端返回但不接受客户端写入。系统内置类型和值的更新或删除返回业务错误；字典编码冲突返回 HTTP 200 和字典专属整数业务码；字典类型仍有值或字典值被业务引用时拒绝删除。
+列表 API 使用公共 `page`、`size` 参数及 `PageResult<T>`；所有响应使用公共 `ApiResponse<T>`，HTTP 状态和整数业务码遵循 [公共 Web 契约](common-web.md)。`builtInFlag` 由服务端返回但不接受客户端写入。系统内置类型和值的更新或删除返回业务错误；字典编码冲突返回 HTTP 200 和字典专属整数业务码；字典类型仍有有效字典值时拒绝删除。自定义字典值删除前由前端提醒现有业务数据不会随字典删除而更新，后端不检查该字典值是否被业务数据引用。
 
 ## 5. 已确认字典项
 
@@ -120,7 +122,7 @@ MySQL 建表和系统内置数据初始化使用手工脚本 `capyjara-backend/a
 ## 6. 待讨论事项
 
 1. 自定义记录软删除后的恢复策略。
-2. 字典值被内置类型以外的新业务字段引用时，如何登记或实现引用检查。
+2. 删除后仍保存旧字典编码的业务数据，展示或清理策略。
 
 
 ## 7. 首期业务错误码
@@ -136,7 +138,6 @@ MySQL 建表和系统内置数据初始化使用手工脚本 `capyjara-backend/a
 | 20005 | DICTIONARY_VALUE_EXISTS | 该类型下的字典值编码已存在 |
 | 20006 | BUILT_IN_DICTIONARY_IMMUTABLE | 系统内置字典不允许修改或删除 |
 | 20007 | DICTIONARY_TYPE_HAS_VALUES | 字典类型仍包含有效字典值 |
-| 20008 | DICTIONARY_VALUE_IN_USE | 字典值已被业务数据引用 |
 
 
 ## 8. 前端字典选项查询
@@ -217,6 +218,6 @@ common-cache 已创建，authorization-server 已接入。公共职责以 [公�
 
 当前管理接口使用 Session，须先通过现有登录请求建立同域 Cookie。写操作还须携带有效 CSRF Header；认证机制及响应边界见 [认证专题](authentication.md)。文件中的 dictionaryBaseUrl、dictionaryTypeId、dictionaryValueId、dictionaryCsrfToken 为联调变量，填写方式见 Collection 描述。导出文件不保存真实凭据或 Cookie。
 
-修改接口后同步更新该文件，尤其核对路径、分页筛选、请求体及认证方式。分页转换、异常转换等内部重构不改变接口契约；行锁、软删除、引用保护与提交后缓存失效仍按本专题执行。
+修改接口后同步更新该文件，尤其核对路径、分页筛选、请求体及认证方式。分页转换、异常转换等内部重构不改变接口契约；行锁、软删除与提交后缓存失效仍按本专题执行。
 
 STATUS、USER_TYPE 的公共代码枚举及与数据库字典的职责划分见 [公共核心契约](common-core.md)。自定义字典不生成公共枚举。

@@ -6,6 +6,8 @@
 
 本文讨论 Web 管理用户和移动端用户的角色、菜单及 API 权限建模。Web 与移动端授权数据需要隔离，但可以复用相同的数据模型和操作定义。
 
+角色、菜单和操作管理 API 的持久化实现遵循 [后端持久化分层约定](backend-persistence.md)：涉及多个单表 Mapper 的用例由 Repository 组合访问，Service 不直接构造 MyBatis-Plus Wrapper。
+
 ## 2. 已确认的设计方向
 
 - 用户可以拥有多个角色；角色可以关联多个菜单和权限。
@@ -17,8 +19,8 @@
 - 菜单用于控制页面和导航可见性；API 权限由后端服务执行校验。菜单可关联多个操作，角色按需获得菜单及其操作权限。
 - 后端 API 与前端按钮以统一权限码作为约定：后端接口使用 `@PreAuthorize` 校验，前端按钮使用相同权限码控制显隐。
 - 没有对应菜单操作权限码的 API 使用 Spring Security 请求级 `authenticated()` 要求登录认证；涉及用户类型隔离或数据归属的接口仍须执行相应校验。
-- 全局操作目录维护可供菜单选择的通用操作，例如查看、创建、修改、删除、导出。操作目录不直接表示用户或角色已经获得权限。
-- 权限操作编码保持稳定；操作名称可以维护。操作已被菜单引用时，业务代码应阻止其软删除。
+- 全局操作目录维护可供菜单选择的通用内置操作：查询、新增、删除、修改、导入、导出。操作目录不直接表示用户或角色已经获得权限。
+- 六个内置操作编码固定为 `query`、`create`、`delete`、`update`、`import`、`export`，分别与 common-core 的 `PermissionActionEnum` 对应；编码、名称、说明和排序均由代码枚举与 schema 初始化数据共同维护。内置操作不允许修改或删除；管理 API 可新增、修改和删除自定义操作，操作编码创建后保持稳定。
 - 项目自行设计的表不创建数据库外键；关联完整性由业务代码校验和维护。
 
 ## 3. 全局权限操作目录表
@@ -28,10 +30,11 @@
 ```sql
 CREATE TABLE `sys_permission_action` (
     `id`           INT          NOT NULL AUTO_INCREMENT COMMENT '主键',
-    `action_code`  VARCHAR(32)  NOT NULL COMMENT '操作编码，如 read、create、export',
-    `action_name`  VARCHAR(64)  NOT NULL COMMENT '操作名称，如 查看、新增、导出',
+    `action_code`  VARCHAR(32)  NOT NULL COMMENT '操作编码，如 query、create、export',
+    `action_name`  VARCHAR(64)  NOT NULL COMMENT '操作名称，如 查询、新增、导出',
     `description`  VARCHAR(255) NULL COMMENT '操作说明',
     `sort_order`   INT          NOT NULL DEFAULT 0 COMMENT '排序值，越小越靠前',
+    `built_in_flag` VARCHAR(3)  NOT NULL DEFAULT 'YES' COMMENT '内置标记：YES=系统内置',
 
     `create_by`    INT          NOT NULL COMMENT '创建人',
     `create_at`    DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
@@ -49,7 +52,9 @@ CREATE TABLE `sys_permission_action` (
   COMMENT='权限操作定义';
 ```
 
-`action_code` 使用稳定的小写英文语义编码，例如 `read`、`create`、`update`、`delete`、`export`。`action_name` 是管理端显示名称。表遵守根目录 `AGENTS.md` 的自增 `INT` 主键、公共审计字段和软删除约定。
+`action_code` 使用稳定的小写英文语义编码。内置操作由 `PermissionActionEnum` 定义，MySQL 初始化脚本 `authorization-server/src/main/resources/db/schema/sys-permission-action-schema.sql` 幂等写入对应数据。内置操作不允许通过管理 API 新增、修改或软删除。表遵守根目录 `AGENTS.md` 的自增 `INT` 主键、公共审计字段和软删除约定。
+
+操作目录 API 位于 `/api/admin/permission-actions`：分页筛选列表、详情、新增自定义操作、修改自定义操作名称/说明/排序、软删除自定义操作。新增操作编码使用小写英文语义编码；删除已被有效菜单操作关系引用的操作时拒绝删除。导入、导出是可分配给业务菜单的权限操作定义，不代表操作目录本身提供数据导入或导出接口。
 
 ## 4. 菜单与操作关联表
 
@@ -123,7 +128,7 @@ CREATE TABLE `sys_menu_action` (
 
 ## 5. 当前权限码构想
 
-菜单维护小写权限前缀，例如 `sys:user`；菜单选择操作目录中的小写操作编码后，可组合出全小写权限码，例如 `sys:user:read`、`sys:user:create`。后端代码在相应 API 上校验权限码，前端使用当前用户的权限码控制按钮显隐。页面功能和操作可以调整，权限码作为前后端约定维护；调整时同步更新后端注解、前端引用和 Redis 映射。
+菜单维护小写权限前缀，例如 `sys:user`；菜单选择操作目录中的小写操作编码后，可组合出全小写权限码，例如 `sys:user:query`、`sys:user:create`。后端代码在相应 API 上校验权限码，前端使用当前用户的权限码控制按钮显隐。页面功能和操作可以调整，权限码作为前后端约定维护；调整时同步更新后端注解、前端引用和 Redis 映射。
 
 同一权限码可以由一个或多个后端 API 使用，接口在代码中通过 `@PreAuthorize` 声明所需权限；前端按钮使用对应权限码显隐。没有对应菜单操作权限码的 API 使用请求级 `authenticated()`。
 
@@ -258,7 +263,7 @@ MySQL 是角色、菜单、操作和授权关系的事实来源；Redis 保存�
 
 `role:permission-ids` 直接根据数据库授权关系生成，来源为有效的 `sys_role_menu_action.menu_action_id`；有效权限还需对应有效的角色菜单授权、菜单操作关联和已启用菜单。角色授权集合不重复存权限码。
 
-权限码由 `sys_menu.permission_prefix` 与 `sys_permission_action.action_code` 组合，例如 `sys:user` + `read` 得到 `sys:user:read`。组合结果写入 `permission-id-code` Hash。权限码不重复保存在 `sys_menu_action` 表中，避免与菜单前缀和操作编码产生重复数据。
+权限码由 `sys_menu.permission_prefix` 与 `sys_permission_action.action_code` 组合，例如 `sys:user` + `query` 得到 `sys:user:query`。组合结果写入 `permission-id-code` Hash。权限码不重复保存在 `sys_menu_action` 表中，避免与菜单前缀和操作编码产生重复数据。
 
 Spring Security 在 JWT 转换为 `Authentication` 时，从用户角色集合加载角色 ID，过滤状态不是 `ENABLED` 的角色，再合并有效角色的权限 ID，通过 `permission-id-code` Hash 转成 `GrantedAuthority` 权限码。`@PreAuthorize` 随后在当前请求的 `Authentication` 中校验权限。权限码变化时更新 ID 到权限码的映射；角色权限 ID 集合只有在授权关系变化或权限变为无效时才需重算。
 
@@ -296,7 +301,6 @@ Redis 刷新发生在 MySQL 提交之后。若刷新失败，数据库变更已�
 ## 11. 待讨论事项
 
 1. 角色物理清理或历史关联数据归档策略。
-2. 角色编码、菜单前缀、操作编码的修改规则。
-3. 操作目录项被引用时的修改和删除规则。
+2. 后续新增权限操作类型时，如何同步扩展枚举、初始化脚本和管理端展示。
 
 当前用户模型、字典拟定权限矩阵与接入边界见 [公共安全设计](common-security.md)。字典当前维持已登录保护，方法授权随角色功能实现。

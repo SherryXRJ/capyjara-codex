@@ -13,9 +13,10 @@ description: 在本项目实现或维护字典 CRUD、批量选项查询及 JetC
 
 ## 管理与查询
 
-- 基于 controller/service/mapper/entity 的 dictionary 子包维护业务。使用 MyBatis-Plus 和现有分页契约，SQL 初始化脚本位于本模块 resources/db/schema/。
+- 基于 controller/service/repository/mapper/entity 的 dictionary 子包维护业务。DictionaryManagementService 通过聚合字典类型和值 Mapper 的 DictionaryRepository 访问数据库；分页 Repository 返回 MyBatis-Plus `Page`，Service 转换为公共分页响应。SQL 初始化脚本位于本模块 resources/db/schema/。职责细节见 [后端持久化分层约定](../../../docs/architecture/backend-persistence.md)。
 - 内置类型和值检查 built_in_flag，执行不可修改、删除保护。自定义数据保持审计、软删除、有效记录唯一及引用完整性。
-- 删除类型前检查有效子值，修改值编码或删除值前检查已知业务引用，新增引用字段时同步引用检查清单。
+- 删除类型前检查有效子值。修改或删除自定义字典值时不检查业务数据引用；删除值前端需弹窗提醒业务数据中的旧编码不会自动变更。
+- 业务表查询统一经 MyBatis Mapper/XML；禁止在字典 Service/Repository 使用 `JdbcTemplate`、`DataSource` 或 JDBC API。
 - 前端批量选项接口按字典专题处理参数、去重、缺失类型与空选项，返回轻量 DTO 并设置 no-store。管理分页、详情和业务写入合法性校验查 MySQL。
 - 字典写入审计直接使用 SecurityUtils.requireWebLoginUser().userId()；当前仅做登录与用户群体保护，角色权限功能落地后再补 @PreAuthorize。
 - 路径参数显式声明 @PathVariable("dictTypeId") / @PathVariable("dictValueId")，当前 Maven 未启用 -parameters，省略名称会导致 HTTP 参数绑定失败。修改相关路由时通过 HTTP 层测试验证，不能仅调用 Service 验收。
@@ -36,7 +37,7 @@ description: 在本项目实现或维护字典 CRUD、批量选项查询及 JetC
 
 ## 验收场景
 
-- CRUD 校验、重复编码、内置保护、缺失数据、软删除与唯一标识复用、引用保护及审计字段。
+- CRUD 校验、重复编码、内置保护、缺失数据、软删除与唯一标识复用、删除值提示及审计字段。
 - 批量选项的认证保护、参数约束、去重、分组、排序、缺失类型、有效空列表和 no-store。
 - 冷缓存查询回填、热缓存避免数据库访问、Jackson JSON 往返、TTL、启动预热与缓存丢失后的恢复。
 - 各写入成功后的失效、事务回滚保留缓存、类型改名清理两键，多个实例读取共享数据。

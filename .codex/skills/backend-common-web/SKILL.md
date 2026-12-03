@@ -52,7 +52,7 @@ metadata:
 1. 先确认该能力确实属于跨模块 Web 契约，而非单个服务的业务行为；说明将由哪些模块消费。
 2. 若涉及响应结构、错误码或 HTTP 状态语义，先在唯一的架构专题中完成讨论和记录，不通过 Skill 或代码悄悄冻结决策。
 3. 优先选择最小、稳定的公共 API；避免为单一调用方提前抽象扩展点，也不复制业务模块的异常处理器。
-4. 分页请求使用 `PageQuery` 的 `page`、`size` 字段；默认页码为 1、默认每页 20 条、最大每页 100 条。消费者接口使用 `@Valid` 校验参数并将错误映射到公共 `INVALID_REQUEST`。排序与筛选保持业务专属。分页模型不直接暴露 MyBatis-Plus 类型；使用 MyBatis-Plus 的业务服务将公共请求映射为 `Page<T>`，并将 `IPage<T>` 结果映射回公共 `PageResult<T>`。为 MyBatis-Plus 服务配置 `PaginationInnerInterceptor`、正确数据库类型和最大页大小；排序列仅使用服务端白名单。
+4. 分页请求使用 `PageQuery` 的 `page`、`size` 字段；默认页码为 1、默认每页 20 条、最大每页 100 条。消费者接口使用 `@Valid` 校验参数并将错误映射到公共 `INVALID_REQUEST`。排序与筛选保持业务专属。分页模型不直接暴露 MyBatis-Plus 类型；单表 Mapper 或跨表 Repository 使用 MyBatis-Plus `Page<T>` 执行查询并返回结果，业务 Service 将记录映射为 DTO，再构造公共 `PageResult<T>`。为 MyBatis-Plus 配置 `PaginationInnerInterceptor`、正确数据库类型和最大页大小；排序列仅使用服务端白名单。Repository 分层细节见 [后端持久化分层约定](../../../docs/architecture/backend-persistence.md)。
 5. 依赖只朝向稳定的公共基础库；禁止反向依赖具体服务。`common-web` 不依赖 MyBatis-Plus、数据库或 Web 框架。版本由父 POM / Spring Boot BOM 管理，不在模块内随意覆盖。
 6. 变更公共 API 前检查所有后端子模块的生产代码、测试和序列化行为；执行覆盖公共模块与消费者的 Maven reactor 构建及适用验证。
 7. 汇报受影响模块、兼容性结果和未覆盖场景。除非用户明确要求，不执行 Git 提交、推送或发布。

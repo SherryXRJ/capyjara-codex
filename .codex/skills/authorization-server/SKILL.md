@@ -39,7 +39,11 @@ Authorization Server 承担 OAuth2/OIDC、本地认证和架构文档分配的�
 
 ## Java 包结构
 
-- 本模块业务代码按技术层划分一级包：`controller`、`service`、`mapper`、`entity`。每层可按业务域增加子包，例如用户持久化使用 `mapper.user`、`entity.user`，字典管理使用 `controller.dictionary`、`service.dictionary`、`mapper.dictionary`、`entity.dictionary`。
+- 本模块业务代码按技术层划分一级包：`controller`、`service`、`mapper`、`entity`；当业务用例要组合多个 Mapper 时增加 `repository` 层。每层可按业务域增加子包，例如用户持久化使用 `mapper.user`、`entity.user`，字典管理使用 `controller.dictionary`、`service.dictionary`、`repository.dictionary`、`mapper.dictionary`、`entity.dictionary`。
+- Mapper 接口仅声明方法，不使用 `@Select`、`@Update` 等注解承载 SQL。SQL 统一放在 `src/main/resources/mapper/` 下，按业务域和 Mapper 名称组织 XML，并用完整接口名作为 `namespace`；`application.yml` 配置 `mybatis-plus.mapper-locations: classpath*:/mapper/**/*.xml`，`@MapperScan` 扫描 `com.capyjara.authorizationserver.mapper` 根包。
+- 业务 Service/Repository 统一通过 MyBatis Mapper/XML 访问业务表，不直接使用 `JdbcTemplate`、`DataSource` 或 JDBC API；Spring Authorization Server 等框架要求的 JDBC Repository 不受此约束影响。
+- 单表简单用例可由 Service 依赖对应 Mapper；需要组合多个 Mapper 的用例通过按业务域划分的 Repository 聚合访问。Repository 封装查询条件、分页、锁定和写入；Service 保留业务校验、事务、异常语义和缓存失效。跨表聚合 Repository 不继承 MyBatis-Plus `IService`/`IRepository`，也不强制接口与实现类成对创建。
+- Repository 可返回 MyBatis-Plus `Page<Entity>`；Service 将其转换为公共 `PageResult<DTO>`。分页类型只用于后端内部，不进入 HTTP API 契约。完整边界见 [后端持久化分层约定](../../../docs/architecture/backend-persistence.md)。
 - 请求/响应模型放在 `dto.<业务域>`，业务异常和错误码放在 `exception.<业务域>`；跨业务域的既有认证与 OAuth2 代码沿用当前包结构。
 - 认证流程专用类保留在 `authentication`，OAuth2 协议实现保留在 `oauth2`。调整既有包结构时，仅迁移对应职责代码并同步更新包扫描与引用，不做无关的大范围重构。
 

@@ -50,6 +50,9 @@ management:
       exposure:
         include: health,info
 
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+
 
 capyjara:
   cache:

@@ -45,13 +45,14 @@
 }
 ```
 
-`total` 是符合查询条件的总记录数；`pages` 是总页数，空结果为 `0`；`records` 是当前页的数据。`common-web` 只定义与 HTTP 契约无关的 Java 分页参数/结果模型，不依赖 ORM 或具体 Web 框架。使用 MyBatis-Plus 的服务将参数转换为 `Page<T>` 执行分页查询，再将 `IPage<T>` 的记录和统计信息映射到公共分页结果；不得把 MyBatis-Plus 类型直接暴露为跨服务 API DTO。
+`total` 是符合查询条件的总记录数；`pages` 是总页数，空结果为 `0`；`records` 是当前页的数据。`common-web` 只定义与 HTTP 契约无关的 Java 分页参数/结果模型，不依赖 ORM 或具体 Web 框架。后端持久化分层遵循 [Repository 设计](backend-persistence.md)：单表 Mapper 或跨表 Repository 使用 MyBatis-Plus `Page<T>` 执行并返回分页结果，Service 将记录转换为响应 DTO 和公共 `PageResult<T>`；不得把 MyBatis-Plus 类型直接暴露为跨服务 API DTO。
 
 ```java
-Page<WebUserEntity> page = new Page<>(query.getPage(), query.getSize());
-IPage<WebUserEntity> result = webUserMapper.selectPage(page, queryWrapper);
-PageResult<WebUserEntity> response = PageResult.of(
-        result.getCurrent(), Math.toIntExact(result.getSize()), result.getTotal(), result.getRecords());
+Page<WebUserEntity> result = webUserRepository.findPage(
+        query.getPage(), query.getSize(), query.getUserName());
+PageResult<WebUserResponse> response = PageResult.of(
+        result.getCurrent(), Math.toIntExact(result.getSize()), result.getTotal(),
+        result.getRecords().stream().map(WebUserResponse::from).toList());
 ```
 
 消费者使用 `@Valid` 校验 `PageQuery`，并提供 Jakarta Bean Validation 实现；分页请求约束失败映射为 `INVALID_REQUEST`。MyBatis-Plus 服务需注册 `PaginationInnerInterceptor`，并设置数据库类型和最大页大小；业务查询的排序字段必须由服务端白名单控制，不直接接受客户端 SQL 列名。

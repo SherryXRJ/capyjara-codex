@@ -9,8 +9,7 @@ public enum DictionaryApiErrorCodeEnum implements ApiErrorCode {
     DICTIONARY_TYPE_CODE_EXISTS(20004, "字典类型编码已存在"),
     DICTIONARY_VALUE_EXISTS(20005, "该类型下的字典值编码已存在"),
     BUILT_IN_DICTIONARY_IMMUTABLE(20006, "系统内置字典不允许修改或删除"),
-    DICTIONARY_TYPE_HAS_VALUES(20007, "字典类型仍包含有效字典值"),
-    DICTIONARY_VALUE_IN_USE(20008, "字典值已被业务数据引用");
+    DICTIONARY_TYPE_HAS_VALUES(20007, "字典类型仍包含有效字典值");
 
     private final int code;
     private final String message;

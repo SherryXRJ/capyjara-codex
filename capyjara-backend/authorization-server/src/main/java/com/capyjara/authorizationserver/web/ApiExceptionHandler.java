@@ -3,6 +3,7 @@ package com.capyjara.authorizationserver.web;
 import com.capyjara.common.web.api.ApiResponse;
 import com.capyjara.common.web.api.CommonApiErrorCodeEnum;
 import com.capyjara.authorizationserver.exception.dictionary.DictionaryApiException;
+import com.capyjara.authorizationserver.exception.permission.PermissionActionApiException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,6 +40,12 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleDictionaryException(DictionaryApiException exception) {
         return ResponseEntity.ok()
                 .body(ApiResponse.failure(exception.getErrorCode()));
+    }
+
+    @ExceptionHandler(PermissionActionApiException.class)
+    public ResponseEntity<ApiResponse<Void>> handlePermissionActionException(
+            PermissionActionApiException exception) {
+        return ResponseEntity.ok().body(ApiResponse.failure(exception.getErrorCode()));
     }
 
     @ExceptionHandler(Exception.class)
