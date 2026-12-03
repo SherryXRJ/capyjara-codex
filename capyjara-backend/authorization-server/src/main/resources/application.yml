@@ -23,6 +23,8 @@ spring:
 server:
   port: 9000
 authorization-server:
+  dictionary:
+    warmup-enabled: ${AUTHORIZATION_SERVER_DICTIONARY_WARMUP_ENABLED:true}
   issuer: ${AUTHORIZATION_SERVER_ISSUER:http://localhost:9000}
   api-audience: ${AUTHORIZATION_SERVER_API_AUDIENCE:capyjara}
   login-page: ${AUTHORIZATION_SERVER_LOGIN_PAGE:http://localhost:5173/login}
@@ -47,3 +49,9 @@ management:
     web:
       exposure:
         include: health,info
+
+
+capyjara:
+  cache:
+    default-ttl: ${CAPYJARA_CACHE_DEFAULT_TTL:${AUTHORIZATION_SERVER_DICTIONARY_CACHE_TTL:PT10M}}
+    statistics-interval-minutes: ${CAPYJARA_CACHE_STATISTICS_INTERVAL_MINUTES:0}

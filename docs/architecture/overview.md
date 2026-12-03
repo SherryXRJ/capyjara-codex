@@ -6,7 +6,7 @@
 
 第一阶段完成“管理端 + 认证服务 + 一个最小受保护 API”的浏览器登录授权闭环。前后端分离，后端不使用服务端模板，前端独立采用 Vue 3 + TypeScript。
 
-技术方向：Java 25、Spring Boot 4、Spring Cloud 2025.1.x（Oakwood）、Spring Security、Maven、MySQL、Redis、Nginx、MyBatis-Plus。Spring Cloud 2025.1.x 与 Boot 4 匹配；2025.0.x 面向 Boot 3.5.x，不用于本项目。具体服务版本按官方兼容矩阵和 BOM 在实现前核对。
+技术方向：Java 25、Spring Boot 4、Spring Cloud 2025.1.x（Oakwood）、Spring Security、Maven、MySQL、Redis、Nginx、MyBatis-Plus。Spring Cloud 2025.1.x 与 Boot 4 匹配；2025.0.x 面向 Boot 3.5.x，不用于本项目。具体服务版本按官方兼容矩阵和 BOM 在实现前核对。业务查询缓存统一采用 JetCache + Redis，公共集成由精简的 common-cache 模块提供，详见 [公共缓存设计](cache.md)。common-cache 与字典缓存已完成接入。
 
 ## 2. 系统组成
 
@@ -44,6 +44,7 @@ capyjara-codex/
 ├── capyjara-backend/                # 后端 Maven 父工程目录
 │   ├── pom.xml                      # 聚合、依赖与构建插件管理
 │   ├── common-web/                  # 后端 API 公共响应与错误码契约
+│   ├── common-cache/                # JetCache 公共集成与提交后失效
 │   ├── authorization-server/        # OAuth2/OIDC 授权与身份管理
 │   ├── gateway-bff/                 # Gateway + BFF，WebFlux
 │   └── resource-server/             # 最小受保护 API
@@ -58,11 +59,12 @@ capyjara-codex/
 | 工程 | 职责边界 | 首期范围 |
 |---|---|---|
 | `gateway-bff` | Spring Cloud Gateway WebFlux 路由；浏览器 OAuth2 Client、BFF WebSession、Authorized Client 和 Token Relay；区分浏览器 Cookie 与移动端 Bearer Token 请求。 | 浏览器管理端 BFF 闭环及到 AS、最小 RS 的路由。 |
+| `common-cache` | JetCache 公共配置、Jackson 3 集成及事务提交后失效。 | 已用于字典缓存，后续业务缓存复用。 |
 | `authorization-server` | Spring Authorization Server 协议端点和 Token 签发；本地用户认证；用户、客户端、角色、菜单、权限操作和字典管理 API。 | Web 用户登录和首个管理端授权流程；管理 API 按专题逐步实现。 |
 | `resource-server` | Resource Server JWT 验证；基于用户标识从 Redis 读取权限并建立当前请求的 `Authentication`；承载受保护业务 API。 | 一个用于验证登录授权闭环的最小受保护 API。 |
 | `admin-web` | 管理后台与登录/授权交互界面，共用一个 Vue 3 + TypeScript 应用，由 Nginx 部署静态文件。 | 登录、授权交互及最小管理页面。 |
 
-`capyjara-backend/pom.xml` 是后端 Maven 聚合父 POM，负责 Spring BOM、编译基线、插件和子模块管理，不承载业务代码。后端模块是该父工程的直接子模块，各服务仍独立声明运行依赖和配置。`common-web` 只承载跨模块的 JSON 响应和通用错误码契约，详细定义见[后端公共 Web 契约设计](common-web.md)；认证、OAuth2/OIDC 及其他业务域的错误映射仍由所属服务维护。暂不预建大量 Starter；待端到端闭环完成、重复能力和稳定 API 边界明确后，再按真实复用需求提取，例如 Resource Server JWT 与 Redis 权限解析自动配置。业务模型和服务内部实现不因同仓库而跨服务共享。
+`capyjara-backend/pom.xml` 是后端 Maven 聚合父 POM，负责 Spring BOM、编译基线、插件和子模块管理，不承载业务代码。后端模块是该父工程的直接子模块，各服务仍独立声明运行依赖和配置。`common-web` 只承载跨模块的 JSON 响应和通用错误码契约，详细定义见[后端公共 Web 契约设计](common-web.md)；认证、OAuth2/OIDC 及其他业务域的错误映射仍由所属服务维护。common-cache 的职责见 [公共缓存设计](cache.md)，业务使用 JetCache 原生注解和 API。其他公共能力暂不预建大量 Starter；待端到端闭环完成、重复能力和稳定 API 边界明确后，再按真实复用需求提取，例如 Resource Server JWT 与 Redis 权限解析自动配置。业务模型和服务内部实现不因同仓库而跨服务共享。
 
 ## 4. 第一阶段浏览器流程
 

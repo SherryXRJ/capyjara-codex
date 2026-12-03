@@ -1,11 +1,14 @@
 package com.capyjara.authorizationserver.dto.dictionary;
 
+import com.capyjara.common.cache.CacheJsonValue;
 import com.capyjara.authorizationserver.entity.dictionary.SysDictTypeEntity;
 import com.capyjara.authorizationserver.entity.dictionary.SysDictValueEntity;
 
 public final class DictionaryResponses {
 
     private DictionaryResponses() {}
+
+    public record DictionaryOptionResponse(String value, String label, int sortOrder) implements CacheJsonValue {}
 
     public record DictionaryTypeResponse(
             int id, String dictCode, String dictName, String description, String builtInFlag) {

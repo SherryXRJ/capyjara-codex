@@ -52,6 +52,24 @@ import tools.jackson.databind.ObjectMapper;
 @EnabledIfSystemProperty(named = "runExternalStorageValidation", matches = "true")
 class ExternalStorageValidationTest {
 
+    @Autowired
+    private com.capyjara.authorizationserver.service.dictionary.DictionaryQueryService dictionaryQueries;
+
+    @Autowired
+    private com.capyjara.authorizationserver.service.dictionary.DictionaryManagementService dictionaries;
+
+    @Autowired
+    private org.springframework.transaction.PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private com.alicp.jetcache.CacheManager dictionaryCacheManager;
+
+    @Autowired
+    private com.alicp.jetcache.anno.support.ConfigProvider cacheConfigProvider;
+
+    @Autowired
+    private com.alicp.jetcache.anno.support.ConfigMap cacheConfigMap;
+
     private static final Duration TEST_TTL = Duration.ofMinutes(1);
 
     @Autowired
@@ -292,6 +310,110 @@ class ExternalStorageValidationTest {
         }
 
         assertThat(sessionRepository.findById(sessionId)).isNull();
+    }
+
+    @Test
+    void dictionaryOptionsUseTypedJsonAndExpireInRedis() {
+        assertThat(org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive())
+                .as("Redis serialization probe must run outside a transaction").isFalse();
+        String code = "SERIALIZE_" + UUID.randomUUID().toString().replace("-", "");
+        String key = "capyjara:authorization-server:dictionary:v2:" + code;
+        String cacheName = com.capyjara.authorizationserver.service.dictionary.DictionaryCacheService.CACHE_NAME;
+        var definition = cacheConfigMap.getByCacheName("default", cacheName);
+        com.alicp.jetcache.Cache<String, Object> cache =
+                cacheConfigProvider.newContext(dictionaryCacheManager).__createOrGetCache(definition, "default", cacheName);
+        var expected = List.of(
+                new com.capyjara.authorizationserver.dto.dictionary.DictionaryResponses.DictionaryOptionResponse(
+                        "ENABLED", "启用", 1));
+        try {
+            assertThat(cache.PUT(code, expected).isSuccess()).isTrue();
+            assertThat(redisTemplate.opsForValue().get(key)).startsWith("[").contains("启用", "ENABLED", "expireTime");
+            assertThat(redisTemplate.getExpire(key)).isBetween(1L, 600L);
+            assertThat(cache.get(code)).isEqualTo(expected);
+            cache.put(code, List.of());
+            assertThat(redisTemplate.opsForValue().get(key)).contains("expireTime");
+            assertThat(cache.get(code)).isEqualTo(List.of());
+        } finally {
+            assertThat(cache.REMOVE(code).isSuccess()).isTrue();
+        }
+        assertThat(redisTemplate.hasKey(key)).isFalse();
+    }
+
+    @Test
+    void dictionaryCacheRoundTripInvalidationRollbackAndRename() {
+        String code = "CHECK_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();
+        String renamed = code + "_NEW";
+        String key = "capyjara:authorization-server:dictionary:v2:" + code;
+        String newKey = "capyjara:authorization-server:dictionary:v2:" + renamed;
+        Integer typeId = null;
+        var previous = org.springframework.security.core.context.SecurityContextHolder.getContext();
+        var context = org.springframework.security.core.context.SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
+                new com.capyjara.authorizationserver.authentication.WebUserPrincipal(
+                        0, "cache-check", null, "Cache check", null, true), null, List.of()));
+        org.springframework.security.core.context.SecurityContextHolder.setContext(context);
+        try {
+            var type = dictionaries.createType(
+                    new com.capyjara.authorizationserver.dto.dictionary.DictionaryRequests.CreateDictionaryTypeRequest(
+                            code, "Cache validation", null));
+            typeId = type.id();
+            assertThat(dictionaryQueries.getOptions(List.of(code)).get(code)).isEmpty();
+            assertThat(redisTemplate.opsForValue().get(key)).contains("expireTime");
+
+            var value = dictionaries.createValue(type.id(),
+                    new com.capyjara.authorizationserver.dto.dictionary.DictionaryRequests.CreateDictionaryValueRequest(
+                            "FIRST", "First", 1));
+            assertThat(redisTemplate.hasKey(key)).isFalse();
+            assertThat(dictionaryQueries.getOptions(List.of(code)).get(code)).hasSize(1);
+            assertThat(redisTemplate.opsForValue().get(key)).contains("FIRST", "First", "expireTime").startsWith("[");
+            assertThat(redisTemplate.getExpire(key)).isBetween(1L, 600L);
+
+            // A direct database change proves a warm query returns the cached DTO.
+            jdbcTemplate.update("UPDATE sys_dict_value SET dict_label='Database only' WHERE id=?", value.id());
+            assertThat(dictionaryQueries.getOptions(List.of(code)).get(code).getFirst().label()).isEqualTo("First");
+
+            var tx = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+            tx.executeWithoutResult(status -> {
+                dictionaries.updateValue(type.id(), value.id(),
+                        new com.capyjara.authorizationserver.dto.dictionary.DictionaryRequests.UpdateDictionaryValueRequest(
+                                "FIRST", "Rollback", 1));
+                assertThat(redisTemplate.hasKey(key)).isTrue();
+                status.setRollbackOnly();
+            });
+            assertThat(redisTemplate.hasKey(key)).isTrue();
+            assertThat(jdbcTemplate.queryForObject("SELECT dict_label FROM sys_dict_value WHERE id=?",
+                    String.class, value.id())).isEqualTo("Database only");
+
+            dictionaries.updateValue(type.id(), value.id(),
+                    new com.capyjara.authorizationserver.dto.dictionary.DictionaryRequests.UpdateDictionaryValueRequest(
+                            "FIRST", "Updated", 1));
+            assertThat(redisTemplate.hasKey(key)).isFalse();
+            assertThat(dictionaryQueries.getOptions(List.of(code)).get(code).getFirst().label()).isEqualTo("Updated");
+
+            redisTemplate.opsForValue().set(newKey, redisTemplate.opsForValue().get(key), TEST_TTL);
+            dictionaries.updateType(type.id(),
+                    new com.capyjara.authorizationserver.dto.dictionary.DictionaryRequests.UpdateDictionaryTypeRequest(
+                            renamed, "Renamed", null));
+            assertThat(redisTemplate.hasKey(key)).isFalse();
+            assertThat(redisTemplate.hasKey(newKey)).isFalse();
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> dictionaryQueries.getOptions(List.of(code)))
+                    .isInstanceOf(com.capyjara.authorizationserver.exception.dictionary.DictionaryApiException.class);
+            assertThat(redisTemplate.hasKey(key)).isFalse();
+            assertThat(dictionaryQueries.getOptions(List.of(renamed)).get(renamed)).hasSize(1);
+
+            dictionaries.deleteValue(type.id(), value.id());
+            assertThat(redisTemplate.hasKey(newKey)).isFalse();
+            assertThat(dictionaryQueries.getOptions(List.of(renamed)).get(renamed)).isEmpty();
+            dictionaries.deleteType(type.id());
+            assertThat(redisTemplate.hasKey(newKey)).isFalse();
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.setContext(previous);
+            redisTemplate.delete(List.of(key, newKey));
+            if (typeId != null) {
+                jdbcTemplate.update("DELETE FROM sys_dict_value WHERE dict_type_id=?", typeId);
+                jdbcTemplate.update("DELETE FROM sys_dict_type WHERE id=?", typeId);
+            }
+        }
     }
 
     private static OAuth2Authorization authorization() {

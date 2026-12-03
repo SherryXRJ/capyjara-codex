@@ -19,6 +19,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import javax.sql.DataSource;
@@ -79,7 +80,8 @@ import org.springframework.util.MultiValueMap;
         "spring.datasource.username=sa",
         "spring.datasource.password=",
         "authorization-server.issuer=http://localhost:9000",
-        "authorization-server.local-client.enabled=false"
+        "authorization-server.local-client.enabled=false",
+        "authorization-server.dictionary.warmup-enabled=false"
 })
 @AutoConfigureMockMvc
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -118,6 +120,9 @@ class AuthorizationServerFlowIntegrationTest {
 
     @MockitoBean
     private RedisLoginAttemptService loginAttemptService;
+
+    @MockitoBean
+    private com.capyjara.authorizationserver.service.dictionary.DictionaryQueryService dictionaryQueryService;
 
     private final Map<String, OAuth2Authorization> authorizations = new ConcurrentHashMap<>();
     private final RegisteredClient client = createClient();
@@ -396,6 +401,44 @@ class AuthorizationServerFlowIntegrationTest {
                 .andExpect(status().is(httpStatus))
                 .andExpect(jsonPath("$.code").isNumber())
                 .andExpect(jsonPath("$.code").value(code));
+    }
+
+    @Test
+    void dictionaryOptionsRequireAuthentication() throws Exception {
+        mockMvc.perform(get("/api/dictionaries").param("codes", "STATUS"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(10002));
+    }
+
+    @Test
+    void dictionaryOptionsReturnGroupedValuesWithoutBrowserCaching() throws Exception {
+        when(dictionaryQueryService.getOptions(List.of("STATUS", "USER_TYPE")))
+                .thenReturn(Map.of("STATUS", List.of(
+                        new com.capyjara.authorizationserver.dto.dictionary.DictionaryResponses.DictionaryOptionResponse(
+                                "ENABLED", "启用", 1)), "USER_TYPE", List.of()));
+        mockMvc.perform(get("/api/dictionaries").param("codes", "STATUS,USER_TYPE")
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(testUser)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.STATUS[0].value").value("ENABLED"))
+                .andExpect(jsonPath("$.data.STATUS[0].label").value("启用"))
+                .andExpect(jsonPath("$.data.USER_TYPE").isEmpty())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .header().string("Cache-Control", "no-store"));
+    }
+
+    @Test
+    void dictionaryOptionsRejectInvalidOrMissingCodes() throws Exception {
+        for (String codes : List.of("", "bad-code", "STATUS,,USER_TYPE")) {
+            mockMvc.perform(get("/api/dictionaries").param("codes", codes)
+                            .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(testUser)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(10001));
+        }
+        mockMvc.perform(get("/api/dictionaries")
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(testUser)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(10001));
     }
 
     private String requestAuthorizationCode(String challenge, String challengeMethod) throws Exception {

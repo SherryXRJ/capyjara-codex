@@ -114,7 +114,7 @@ public class AuthorizationServerConfiguration {
         http.authenticationProvider(authenticationProvider)
                 .csrf(csrf -> csrf.spa())
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/api/admin/**").authenticated()
+                        .requestMatchers("/api/admin/**", "/api/dictionaries").authenticated()
                         .anyRequest().permitAll())
                 .exceptionHandling(exceptions -> exceptions
                         .defaultAuthenticationEntryPointFor((request, response, exception) -> {

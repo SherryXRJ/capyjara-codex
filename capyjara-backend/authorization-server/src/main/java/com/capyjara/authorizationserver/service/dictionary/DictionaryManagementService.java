@@ -1,6 +1,8 @@
 package com.capyjara.authorizationserver.service.dictionary;
 
 import java.time.LocalDateTime;
+
+import com.capyjara.common.cache.CacheInvalidator;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -43,14 +45,17 @@ public class DictionaryManagementService {
     private final SysDictTypeMapper dictTypeMapper;
     private final SysDictValueMapper dictValueMapper;
     private final DictionaryValueReferenceChecker valueReferenceChecker;
+    private final CacheInvalidator cacheInvalidator;
 
     public DictionaryManagementService(
             SysDictTypeMapper dictTypeMapper,
             SysDictValueMapper dictValueMapper,
-            DictionaryValueReferenceChecker valueReferenceChecker) {
+            DictionaryValueReferenceChecker valueReferenceChecker,
+            CacheInvalidator cacheInvalidator) {
         this.dictTypeMapper = dictTypeMapper;
         this.dictValueMapper = dictValueMapper;
         this.valueReferenceChecker = valueReferenceChecker;
+        this.cacheInvalidator = cacheInvalidator;
     }
 
     public PageResult<DictionaryTypeResponse> listTypes(DictionaryTypeQuery query) {
@@ -99,6 +104,7 @@ public class DictionaryManagementService {
         } catch (DuplicateKeyException exception) {
             throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_TYPE_CODE_EXISTS);
         }
+        cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, dictCode);
         return DictionaryTypeResponse.from(entity);
     }
 
@@ -124,6 +130,7 @@ public class DictionaryManagementService {
         } catch (DuplicateKeyException exception) {
             throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_TYPE_CODE_EXISTS);
         }
+        cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, current.getDictCode(), dictCode);
         return getType(dictTypeId);
     }
 
@@ -138,6 +145,7 @@ public class DictionaryManagementService {
             throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_TYPE_HAS_VALUES);
         }
         dictTypeMapper.softDeleteById(dictTypeId, currentActorId());
+        cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, current.getDictCode());
     }
 
     public PageResult<DictionaryValueResponse> listValues(int dictTypeId, DictionaryValueQuery query) {
@@ -169,7 +177,7 @@ public class DictionaryManagementService {
 
     @Transactional
     public DictionaryValueResponse createValue(int dictTypeId, CreateDictionaryValueRequest request) {
-        requireActiveTypeForUpdate(dictTypeId);
+        SysDictTypeEntity type = requireActiveTypeForUpdate(dictTypeId);
         String dictValue = normalizeCode(request.dictValue(), 64);
         ensureValueCodeAvailable(dictTypeId, dictValue, null);
 
@@ -192,13 +200,14 @@ public class DictionaryManagementService {
         } catch (DuplicateKeyException exception) {
             throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_VALUE_EXISTS);
         }
+        cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, type.getDictCode());
         return DictionaryValueResponse.from(entity);
     }
 
     @Transactional
     public DictionaryValueResponse updateValue(
             int dictTypeId, int dictValueId, UpdateDictionaryValueRequest request) {
-        requireActiveTypeForUpdate(dictTypeId);
+        SysDictTypeEntity type = requireActiveTypeForUpdate(dictTypeId);
         SysDictValueEntity current = requireActiveValueForUpdate(dictTypeId, dictValueId);
         ensureMutable(current.getBuiltInFlag());
 
@@ -223,6 +232,7 @@ public class DictionaryManagementService {
         } catch (DuplicateKeyException exception) {
             throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_VALUE_EXISTS);
         }
+        cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, type.getDictCode());
         return getValue(dictTypeId, dictValueId);
     }
 
@@ -235,6 +245,7 @@ public class DictionaryManagementService {
             throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_VALUE_IN_USE);
         }
         dictValueMapper.softDeleteById(dictValueId, dictTypeId, currentActorId());
+        cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, type.getDictCode());
     }
 
     private SysDictTypeEntity requireActiveType(int dictTypeId) {
