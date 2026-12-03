@@ -1,5 +1,7 @@
 package com.capyjara.authorizationserver.oauth2;
 
+import com.capyjara.common.core.enums.UserType;
+
 /**
  * Identity and profile data required by OAuth2/OIDC token customization.
  * The authenticated principal supplied by the user authentication flow must
@@ -15,18 +17,4 @@ public interface AuthorizationServerUserPrincipal extends java.io.Serializable {
 
     String email();
 
-    enum UserType {
-        WEB("web"),
-        CLIENT("client");
-
-        private final String subjectPrefix;
-
-        UserType(String subjectPrefix) {
-            this.subjectPrefix = subjectPrefix;
-        }
-
-        public String subjectPrefix() {
-            return subjectPrefix;
-        }
-    }
 }

@@ -1,5 +1,7 @@
 package com.capyjara.authorizationserver.oauth2;
 
+import com.capyjara.common.core.enums.UserType;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;

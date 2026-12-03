@@ -10,7 +10,7 @@ Session、OAuth2Authorization、Token、授权码、验证码、登录失败计�
 
 ## 2. common-cache 模块
 
-common-cache 位于 capyjara-backend/ 下，与 common-web、authorization-server 平级，是父 POM 聚合的公共模块。业务服务依赖 common-cache；common-cache 只依赖缓存集成所需的基础组件。JetCache 版本在父工程集中管理，Spring 组件优先沿用 Boot BOM。
+common-cache 位于 capyjara-backend/common/ 下，与其他公共模块平级，由 common/pom.xml 聚合并继承该公共父 POM。业务服务依赖 common-cache；common-cache 只依赖缓存集成所需的基础组件。JetCache 版本在父工程集中管理，Spring 组件优先沿用 Boot BOM。
 
 | common-cache 承担 | 业务服务承担 |
 |---|---|

@@ -218,3 +218,5 @@ common-cache 已创建，authorization-server 已接入。公共职责以 [公�
 当前管理接口使用 Session，须先通过现有登录请求建立同域 Cookie。写操作还须携带有效 CSRF Header；认证机制及响应边界见 [认证专题](authentication.md)。文件中的 dictionaryBaseUrl、dictionaryTypeId、dictionaryValueId、dictionaryCsrfToken 为联调变量，填写方式见 Collection 描述。导出文件不保存真实凭据或 Cookie。
 
 修改接口后同步更新该文件，尤其核对路径、分页筛选、请求体及认证方式。分页转换、异常转换等内部重构不改变接口契约；行锁、软删除、引用保护与提交后缓存失效仍按本专题执行。
+
+STATUS、USER_TYPE 的公共代码枚举及与数据库字典的职责划分见 [公共核心契约](common-core.md)。自定义字典不生成公共枚举。

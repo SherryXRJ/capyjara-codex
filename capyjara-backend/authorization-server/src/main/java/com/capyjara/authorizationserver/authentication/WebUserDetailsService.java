@@ -2,6 +2,8 @@ package com.capyjara.authorizationserver.authentication;
 
 import java.util.Locale;
 
+import com.capyjara.common.core.enums.EnableStatus;
+
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.capyjara.authorizationserver.entity.user.SysWebUserEntity;
 import com.capyjara.authorizationserver.mapper.user.SysWebUserMapper;
@@ -14,7 +16,6 @@ import org.springframework.stereotype.Service;
 public class WebUserDetailsService implements UserDetailsService {
 
     private static final String ACTIVE_RECORD = "NO";
-    private static final String ENABLED_USER = "ENABLED";
 
     private final SysWebUserMapper sysWebUserMapper;
 
@@ -46,6 +47,6 @@ public class WebUserDetailsService implements UserDetailsService {
                 user.getPasswordHash(),
                 user.getDisplayName(),
                 user.getEmail(),
-                ENABLED_USER.equals(user.getUserStatus()));
+                EnableStatus.ENABLED.code().equals(user.getUserStatus()));
     }
 }

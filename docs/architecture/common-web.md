@@ -1,6 +1,6 @@
 # 后端公共 Web 契约设计
 
-> 状态：整数业务码方案已实现。本文是 `capyjara-backend/common-web` 公共响应结构、分页参数和错误码契约的唯一事实来源；模块职责边界见[整体架构总览](overview.md)，实施流程见 [Backend Common Web Skill](../../.codex/skills/backend-common-web/SKILL.md)。
+> 状态：整数业务码方案已实现。本文是 `capyjara-backend/common/common-web` 公共响应结构、分页参数和错误码契约的唯一事实来源；模块职责边界见[整体架构总览](overview.md)，实施流程见 [Backend Common Web Skill](../../.codex/skills/backend-common-web/SKILL.md)。
 
 ## 1. 模块定位
 

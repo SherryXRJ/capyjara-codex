@@ -28,7 +28,7 @@ Resource Server 尚未建立，本次只提供复用契约。按 OAuth2 架构�
 
 ## 全局获取入口
 
-普通 Java 代码可直接调用 SecurityUtils.requireLoginUser()，允许匿名的逻辑使用 SecurityUtils.findLoginUser() 返回 Optional。CurrentLoginUserProvider 委托同一解析入口，Controller 注解继续委托 Provider。工具类不缓存用户或保存另一份 ThreadLocal；未认证、匿名、主体不支持等处理一致。字典直接使用 SecurityUtils.requireWebLoginUser().userId()，公共方法统一校验 WEB 用户群体，不匹配时返回访问拒绝。
+普通 Java 代码可直接调用 SecurityUtils.requireLoginUser()，允许匿名的逻辑使用 SecurityUtils.findLoginUser() 返回 Optional。CurrentLoginUserProvider 委托同一解析入口，Controller 注解继续委托 Provider。工具类不缓存用户或保存另一份 ThreadLocal；未认证、匿名、主体不支持等处理一致。字典直接使用 SecurityUtils.requireWebLoginUser().userId()，公共方法使用 common-core 的 UserType.WEB 编码校验 WEB 用户群体，不匹配时返回访问拒绝。
 
 | 调用入口 | 适用场景 |
 |---|---|
@@ -39,3 +39,5 @@ Resource Server 尚未建立，本次只提供复用契约。按 OAuth2 架构�
 | `SecurityUtils.requireWebLoginUser()` | 要求登录且属于 WEB 群体，否则分别触发未认证或访问拒绝 |
 
 Web 用户入口只校验身份群体，不代表拥有管理员角色或字典操作权限。角色权限落地后仍需独立的方法授权和数据归属校验；不提供要求调用方传入字符串群体的公开重载。
+
+UserType 等跨模块稳定字典枚举定义于 [common-core](common-core.md)，本模块只承载身份解析机制。

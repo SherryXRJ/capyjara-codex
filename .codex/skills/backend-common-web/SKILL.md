@@ -1,13 +1,13 @@
 ---
 name: backend-common-web
-description: 在定义或修改 capyjara-backend/common-web 中跨后端模块复用的 HTTP API 响应与错误码契约时使用；不用于单个业务模块的接口或异常实现。
+description: 在定义或修改 capyjara-backend/common/common-web 中跨后端模块复用的 HTTP API 响应与错误码契约时使用；不用于单个业务模块的接口或异常实现。
 metadata:
   short-description: 后端公共 Web 契约模块指南
 ---
 
 # 后端公共 Web 模块指南
 
-本 Skill 约束 `capyjara-backend/common-web` 的职责和演进方式。具体公共契约以 [`docs/architecture/common-web.md`](../../../docs/architecture/common-web.md) 为准；更新字段、通用错误码或状态映射前，先在该文档讨论确认。
+本 Skill 约束 `capyjara-backend/common/common-web` 的职责和演进方式。模块继承 `common/pom.xml`，业务服务按需依赖其既有 Maven 坐标。具体公共契约以 [`docs/architecture/common-web.md`](../../../docs/architecture/common-web.md) 为准；更新字段、通用错误码或状态映射前，先在该文档讨论确认。
 
 ## 模块定位
 

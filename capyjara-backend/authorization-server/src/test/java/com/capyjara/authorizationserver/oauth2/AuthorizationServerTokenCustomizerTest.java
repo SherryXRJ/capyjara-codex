@@ -1,5 +1,7 @@
 package com.capyjara.authorizationserver.oauth2;
 
+import com.capyjara.common.core.enums.UserType;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;

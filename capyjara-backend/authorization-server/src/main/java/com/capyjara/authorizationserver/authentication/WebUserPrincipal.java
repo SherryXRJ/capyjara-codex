@@ -1,5 +1,7 @@
 package com.capyjara.authorizationserver.authentication;
 
+import com.capyjara.common.core.enums.UserType;
+
 import java.util.Collection;
 import java.util.List;
 
@@ -31,9 +33,9 @@ public final class WebUserPrincipal implements UserDetails, AuthorizationServerU
             @JsonProperty("displayName") String displayName,
             @JsonProperty("email") String email,
             @JsonProperty("enabled") boolean enabled,
-            @JsonProperty("userType") AuthorizationServerUserPrincipal.UserType userType) {
+            @JsonProperty("userType") UserType userType) {
         this(userId, username, null, displayName, email, enabled);
-        if (userType != AuthorizationServerUserPrincipal.UserType.WEB) {
+        if (userType != UserType.WEB) {
             throw new IllegalArgumentException("Unsupported user type for a web user principal");
         }
     }

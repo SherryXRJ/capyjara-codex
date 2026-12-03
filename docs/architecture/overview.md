@@ -43,9 +43,12 @@ flowchart LR
 capyjara-codex/
 ├── capyjara-backend/                # 后端 Maven 父工程目录
 │   ├── pom.xml                      # 聚合、依赖与构建插件管理
-│   ├── common-web/                  # 后端 API 公共响应与错误码契约
-│   ├── common-security/             # 当前用户模型与 MVC/SecurityContext 获取
-│   ├── common-cache/                # JetCache 公共集成与提交后失效
+│   ├── common/                      # 公共模块聚合父工程
+│   │   ├── pom.xml
+│   │   ├── common-web/                  # 后端 API 公共响应与错误码契约
+│   │   ├── common-core/                 # 无框架公共枚举与稳定类型
+│   │   ├── common-security/             # 当前用户模型与 MVC/SecurityContext 获取
+│   │   └── common-cache/                # JetCache 公共集成与提交后失效
 │   ├── authorization-server/        # OAuth2/OIDC 授权与身份管理
 │   ├── gateway-bff/                 # Gateway + BFF，WebFlux
 │   └── resource-server/             # 最小受保护 API
@@ -55,7 +58,7 @@ capyjara-codex/
 └── AGENTS.md
 ```
 
-以上为确认后的工程布局。`capyjara-backend/pom.xml` 是 Maven 聚合父 POM，Authorization Server 位于 `capyjara-backend/authorization-server/`；后续后端模块作为该目录的直接子模块加入。
+以上为确认后的工程布局。`capyjara-backend/pom.xml` 是 Maven 聚合父 POM，Authorization Server 位于 `capyjara-backend/authorization-server/`；后续业务服务作为该目录的直接子模块加入，公共模块集中于 common/。
 
 | 工程 | 职责边界 | 首期范围 |
 |---|---|---|
@@ -65,7 +68,7 @@ capyjara-codex/
 | `resource-server` | Resource Server JWT 验证；基于用户标识从 Redis 读取权限并建立当前请求的 `Authentication`；承载受保护业务 API。 | 一个用于验证登录授权闭环的最小受保护 API。 |
 | `admin-web` | 管理后台与登录/授权交互界面，共用一个 Vue 3 + TypeScript 应用，由 Nginx 部署静态文件。 | 登录、授权交互及最小管理页面。 |
 
-`capyjara-backend/pom.xml` 是后端 Maven 聚合父 POM，负责 Spring BOM、编译基线、插件和子模块管理，不承载业务代码。后端模块是该父工程的直接子模块，各服务仍独立声明运行依赖和配置。`common-web` 只承载跨模块的 JSON 响应和通用错误码契约，详细定义见[后端公共 Web 契约设计](common-web.md)；认证、OAuth2/OIDC 及其他业务域的错误映射仍由所属服务维护。common-cache 的职责见 [公共缓存设计](cache.md)，业务使用 JetCache 原生注解和 API。其他公共能力暂不预建大量 Starter；待端到端闭环完成、重复能力和稳定 API 边界明确后，再按真实复用需求提取，例如 Resource Server JWT 与 Redis 权限解析自动配置。业务模型和服务内部实现不因同仓库而跨服务共享。
+`capyjara-backend/pom.xml` 是后端 Maven 聚合父 POM，负责 Spring BOM、编译基线、插件和子模块管理，不承载业务代码。业务服务与公共聚合模块 common 是该父工程的直接子模块；各公共模块继承 common/pom.xml，各服务仍按需声明具体公共模块依赖和运行配置。`common-web` 只承载跨模块的 JSON 响应和通用错误码契约，详细定义见[后端公共 Web 契约设计](common-web.md)；认证、OAuth2/OIDC 及其他业务域的错误映射仍由所属服务维护。common-cache 的职责见 [公共缓存设计](cache.md)，业务使用 JetCache 原生注解和 API。其他公共能力暂不预建大量 Starter；待端到端闭环完成、重复能力和稳定 API 边界明确后，再按真实复用需求提取，例如 Resource Server JWT 与 Redis 权限解析自动配置。业务模型和服务内部实现不因同仓库而跨服务共享。
 
 ## 4. 第一阶段浏览器流程
 
@@ -110,3 +113,5 @@ Authorization Server 的 OAuth2/OIDC 客户端、Scope、Token 和授权状态�
 具体部署域名与 BFF 回调 URI 在环境及客户端配置阶段确定；细粒度协议配置、Session 属性、Token Claims/期限和 OAuth2 授权状态见对应专题文档，权限查询契约与模块实现步骤后续逐项讨论，不在总览里提前固化。
 
 当前用户公共模型、Session 接入与后续 JWT 适配边界见 [公共安全设计](common-security.md)。
+
+公共枚举与依赖边界见 [公共核心契约](common-core.md)。

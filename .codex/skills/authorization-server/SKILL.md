@@ -29,11 +29,13 @@ Authorization Server 承担 OAuth2/OIDC、本地认证和架构文档分配的�
 
 ## 后端工程布局
 
-- 仓库根目录下的 `capyjara-backend/` 是后端 Maven 父工程目录，`capyjara-backend/pom.xml` 统一管理子模块；`authorization-server`、`common-web` 及后续后端服务均为该目录的直接子模块，不再放入 `backend/` 子目录。前端等非后端工程仍位于仓库根目录。
+- 跨模块稳定字典枚举统一使用 common-core 的 UserType、EnableStatus，边界见 [公共核心契约](../../../docs/architecture/common-core.md)。公共枚举保持无框架依赖，不重复定义在业务服务内；变更编码时同步核对初始化 SQL、Token 与 Session 兼容性。
+
+- 仓库根目录下的 `capyjara-backend/` 是后端 Maven 父工程目录，顶层 POM 聚合 `authorization-server` 和 `common`；公共模块位于 `common/common-core`、`common/common-web`、`common/common-security`、`common/common-cache`，继承公共聚合父 POM `common/pom.xml`。业务模块按需依赖具体公共模块，前端等非后端工程仍位于仓库根目录。
 - `common-web` 只放跨模块稳定复用的 API 响应结构与错误码契约。Authorization Server 的认证/OAuth 错误映射和其他业务域错误仍由各自模块负责；OAuth2/OIDC 协议端点不使用项目 API 响应包装。
 - 新建或修改公共响应契约时，按 [Backend Common Web Skill](../backend-common-web/SKILL.md) 处理；认证业务错误码仍按认证专题和本模块实现，不迁入 `common-web`。
 - 后端业务缓存统一采用 JetCache + Redis，已接入的 `common-cache` 提供公共配置、Jackson 3 与提交后失效，职责以 [公共缓存设计](../../../docs/architecture/cache.md) 为准。业务直接使用 JetCache 注解及 API，负责缓存名称、业务 Key、特殊 TTL 和失效范围。
-- 从仓库根目录使用 `-f capyjara-backend/pom.xml -pl authorization-server -am` 运行 Authorization Server reactor 命令；也可进入 `capyjara-backend/` 后直接指定 `-pl authorization-server -am`。修改或扩展工程前先检查顶层 POM 与子模块路径，保持各后端模块为 `capyjara-backend/` 的直接子模块。
+- 从仓库根目录使用 `-f capyjara-backend/pom.xml -pl authorization-server -am` 运行 Authorization Server reactor 命令；公共子模块可通过 `-pl :common-web -am` 按 artifactId 选择。修改工程时核对顶层聚合和 common 父子继承路径，业务服务直接放在 capyjara-backend/，公共模块放在其 common/ 下。
 
 ## Java 包结构
 
