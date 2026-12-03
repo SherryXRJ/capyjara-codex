@@ -9,7 +9,9 @@ common-core 是无框架、无第三方依赖的 Maven 公共模块，承载多�
 
 YesNoFlagEnum 提供稳定的 YES/NO 标记编码，字典类型和值的 built_in_flag 使用该枚举创建自定义记录、判断内置保护。它是字段标记契约，不新增数据库字典类型。delete_flag 使用 NO/NULL 的软删除约定，不适用该枚举。
 
-DeleteFlagEnum 单独表达业务表软删除：NOT_DELETED.code() 为字符串 NO，DELETED.code() 为 Java null（入库必须为 SQL NULL，不是字符串 NULL）。字典创建记录使用 NOT_DELETED，替代 Service 内的 ACTIVE_FLAG 常量。软删除还须同步维护 delete_at；MyBatis-Plus 逻辑删除配置和自定义删除 SQL 继续遵守此约定，不能仅调用忽略 null 字段的普通实体更新来完成删除。
+DeleteFlagEnum 单独表达业务表软删除：NOT_DELETED.code() 为字符串 NO，DELETED.code() 为 Java null（入库必须为 SQL NULL，不是字符串 NULL）。字典创建记录使用 NOT_DELETED，替代 Service 内的 ACTIVE_FLAG 常量。
+
+MyBatis-Plus 实体只在 `deleteFlag` 上标记一个 `@TableLogic(value = "NO", delval = "null")`。框架不支持同一实体的多个逻辑删除字段，因此 `deleteAt` 保持普通映射字段，删除时由自定义 SQL 同步设为当前时间；不能给 `deleteAt` 再加 `@TableLogic`，也不能依赖逻辑删除注解自动维护删除时间。恢复记录时将 `delete_flag` 设回 `NO` 并清空 `delete_at`，由数据库唯一约束检查冲突。
 
 code() 返回数据库与 JSON 使用的稳定编码；不保存中文标签，展示标签和排序仍由数据库字典维护。UserTypeEnum 保留已有 subjectPrefix()，确保 OAuth2/OIDC 的 web:id、client:id 主体格式不变。
 
