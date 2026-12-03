@@ -39,26 +39,6 @@
         </if>
     </select>
 
-    <select id="selectActiveByIdForUpdate"
-            resultType="com.capyjara.authorizationserver.entity.permission.SysPermissionActionEntity">
-        SELECT id,
-               action_code AS actionCode,
-               action_name AS actionName,
-               description,
-               sort_order AS sortOrder,
-               built_in_flag AS builtInFlag,
-               create_by AS createBy,
-               create_at AS createAt,
-               update_by AS updateBy,
-               update_at AS updateAt,
-               delete_at AS deleteAt,
-               delete_flag AS deleteFlag
-        FROM sys_permission_action
-        WHERE id = #{id}
-          AND delete_flag = 'NO'
-        FOR UPDATE
-    </select>
-
     <select id="countActiveMenuReferences" resultType="long">
         SELECT COUNT(*)
         FROM sys_menu_action

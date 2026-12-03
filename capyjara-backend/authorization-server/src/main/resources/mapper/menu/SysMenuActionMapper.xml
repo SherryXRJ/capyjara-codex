@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.capyjara.authorizationserver.mapper.menu.SysMenuActionMapper">
+    <select id="selectActionIds" resultType="int">
+        SELECT action_id FROM sys_menu_action WHERE menu_id = #{menuId} AND delete_flag = 'NO' ORDER BY id
+    </select>
+    <update id="softDeleteByMenuId">
+        UPDATE sys_menu_action SET delete_flag = NULL, delete_at = CURRENT_TIMESTAMP(3),
+            update_by = #{actorId}, update_at = CURRENT_TIMESTAMP(3)
+        WHERE menu_id = #{menuId} AND delete_flag = 'NO'
+    </update>
+    <insert id="insertAction">
+        INSERT INTO sys_menu_action (menu_id, action_id, create_by, update_by, delete_flag)
+        VALUES (#{menuId}, #{actionId}, #{actorId}, #{actorId}, 'NO')
+    </insert>
+</mapper>

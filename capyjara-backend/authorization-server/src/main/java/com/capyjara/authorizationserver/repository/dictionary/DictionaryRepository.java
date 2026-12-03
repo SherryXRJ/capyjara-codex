@@ -38,10 +38,6 @@ public class DictionaryRepository {
         return typeMapper.selectById(dictTypeId);
     }
 
-    public SysDictTypeEntity findTypeForUpdate(int dictTypeId) {
-        return typeMapper.selectActiveByIdForUpdate(dictTypeId);
-    }
-
     public SysDictTypeEntity findTypeByCode(String dictCode) {
         return typeMapper.selectOne(new LambdaQueryWrapper<SysDictTypeEntity>()
                 .eq(SysDictTypeEntity::getDictCode, dictCode));
@@ -103,10 +99,6 @@ public class DictionaryRepository {
         return valueMapper.selectOne(new LambdaQueryWrapper<SysDictValueEntity>()
                 .eq(SysDictValueEntity::getId, dictValueId)
                 .eq(SysDictValueEntity::getDictTypeId, dictTypeId));
-    }
-
-    public SysDictValueEntity findValueForUpdate(int dictTypeId, int dictValueId) {
-        return valueMapper.selectActiveByIdForUpdate(dictValueId, dictTypeId);
     }
 
     public long countValuesByCode(int dictTypeId, String dictValue, Integer excludedValueId) {

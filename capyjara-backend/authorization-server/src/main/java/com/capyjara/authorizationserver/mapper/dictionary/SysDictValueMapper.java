@@ -6,9 +6,6 @@ import org.apache.ibatis.annotations.Param;
 
 public interface SysDictValueMapper extends BaseMapper<SysDictValueEntity> {
 
-    SysDictValueEntity selectActiveByIdForUpdate(
-            @Param("id") int id, @Param("dictTypeId") int dictTypeId);
-
     int softDeleteById(
             @Param("id") int id,
             @Param("dictTypeId") int dictTypeId,

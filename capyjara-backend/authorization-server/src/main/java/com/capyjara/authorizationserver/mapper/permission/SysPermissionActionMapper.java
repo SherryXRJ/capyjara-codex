@@ -17,8 +17,6 @@ public interface SysPermissionActionMapper extends BaseMapper<SysPermissionActio
             @Param("actionCode") String actionCode,
             @Param("excludedActionId") Integer excludedActionId);
 
-    SysPermissionActionEntity selectActiveByIdForUpdate(@Param("id") int id);
-
     long countActiveMenuReferences(@Param("actionId") int actionId);
 
     int updateActionDetails(

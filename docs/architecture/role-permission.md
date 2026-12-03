@@ -304,3 +304,34 @@ Redis 刷新发生在 MySQL 提交之后。若刷新失败，数据库变更已�
 2. 后续新增权限操作类型时，如何同步扩展枚举、初始化脚本和管理端展示。
 
 当前用户模型、字典拟定权限矩阵与接入边界见 [公共安全设计](common-security.md)。字典当前维持已登录保护，方法授权随角色功能实现。
+
+## 12. 菜单管理 API（本期实现）
+
+管理接口要求 Web 管理用户完成登录，写请求沿用现有 CSRF 保护；方法级权限校验待角色授权功能实现后接入。当前接口维护 MySQL 菜单定义，不提供当前用户导航接口。第 9、10 节的运行时权限 Redis 派生数据随角色授权模块接入，本期不启用未完成的授权缓存。
+
+| 方法 | 路径 | 功能 |
+|---|---|---|
+| GET | `/api/admin/menus` | 菜单树，`userType` 默认 WEB，支持 menuName、menuStatus 筛选 |
+| GET | `/api/admin/menus/{menuId}` | 详情 |
+| POST | `/api/admin/menus` | 新增，默认 ENABLED |
+| PUT | `/api/admin/menus/{menuId}` | 编辑 |
+| PUT | `/api/admin/menus/{menuId}/status` | 启停，入参 menuStatus |
+| DELETE | `/api/admin/menus/{menuId}` | 软删除 |
+| GET | `/api/admin/menus/{menuId}/actions` | 已配置的全局操作 ID 数组 |
+| PUT | `/api/admin/menus/{menuId}/actions` | 整组保存 actionIds |
+
+新增字段：userType、parentId（根节点 null）、menuCode、menuName、menuType（DIRECTORY/PAGE）、routeUrl、permissionPrefix、icon、sortOrder。menuCode 使用小写英文开头、后接小写英文/数字/下划线；permissionPrefix 可空，非空时为至少两段小写语义编码，如 sys:user。名称、代码等字段长度以表结构及请求 DTO 校验为准。目录不配置操作权限前缀；页面配置非空操作集合前必须提供前缀。内置 STATUS、USER_TYPE 的稳定值用于状态与用户群体校验，不允许移动菜单改变用户群体。
+
+编辑使用新增字段中的可变字段，排除 userType、menuType：用户群体和类型创建后固定，接口拒绝提交非空的这两个字段；menuCode 和 permissionPrefix 允许修改，按同用户群体有效记录唯一约束校验。parentId 可改为 null 或同用户群体有效目录 ID，不允许形成环。已有操作的页面不得清空前缀。详情与树节点包含 id、上述字段、menuStatus、children；详情 children 为空，树按 sortOrder、id 升序组织。管理树可以展示停用菜单；筛选保留匹配节点及其祖先，不将祖先保留解释为当前用户获得授权。
+
+删除规则已确认：有有效子菜单时拒绝；有有效 sys_role_menu 授权时拒绝；其他菜单软删除，并在同一事务内软删除 sys_menu_action。角色授权表未安装时跳过该表查询，后续角色写入需校验菜单有效性；并发一致性方案按项目约束另行确认。
+
+**临时过渡记录**：当前 MenuSchemaMapper 仅用于角色模块尚未初始化 sys_role_menu 表期间的存在性检查，不是长期业务设计。角色模块将该表纳入必需初始化结构后，移除 MenuSchemaMapper、对应 XML 及 MenuRepository 中的存在性检查依赖；菜单删除直接通过 SysRoleMenuMapper 检查有效授权，不再在业务请求中探测数据库结构。届时同步调整集成测试，缺少必需表应作为环境初始化问题处理。
+
+操作配置使用最终 actionIds 数组，禁止重复、空值、负数及不存在/已删除操作。保存时软删除所有旧关联，再插入所有本次关联；空数组清空配置，即使选择不变也生成新的关联 ID。用户已确认此替换方式：角色模块接入后，旧角色操作关联不能自动转移到新 ID，须同步撤销旧关联、重算授权缓存并重新授权。修改权限前缀时也须同步重建权限 ID 到权限码映射；当前尚无运行时角色授权缓存消费者。
+
+菜单 Repository 聚合单表 Mapper，XML 位于 resources/mapper/menu 和 resources/mapper/role。业务写入保持事务，软删除维护全部审计字段。项目禁止使用 SELECT ... FOR UPDATE：菜单、父目录及操作有效性通过普通查询校验，按 ID 和有效标记更新。数据库唯一约束继续保护编码、前缀及有效操作关联的唯一性；普通查询校验不保证移动节点、删除父节点和并发新增子节点等跨记录操作串行执行，也不保证操作校验后不会被并发删除。这些并发边界不由事务本身消除，更强一致性方案须另行讨论。业务日志在写操作执行后直接输出，不绑定事务回调，也不表示事务已提交。
+
+错误码使用角色与权限号段：40001 菜单不存在、40002 非法父目录/循环、40003 编码或前缀冲突、40004 字段规则不合法、40005 存在子菜单、40006 已授予角色、40007 非法操作选择、40008 有操作时不可清空前缀；均由 MenuApiErrorCodeEnum 定义，预期业务拒绝 HTTP 200，安全响应仍为 401/403。
+
+初始化使用 `sys-menu-schema.sql` 和 `sys-permission-action-schema.sql`（菜单操作关联及六项内置操作）。不自动初始化原型中的菜单业务数据。测试包括树筛选祖先保留、父节点/循环校验、类型和用户群体不可变、删除保护、整组操作替换、HTTP 参数绑定及可选真实 MySQL 回滚验证。

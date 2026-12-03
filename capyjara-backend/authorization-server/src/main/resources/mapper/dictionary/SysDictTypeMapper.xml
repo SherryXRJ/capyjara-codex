@@ -4,25 +4,6 @@
         "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.capyjara.authorizationserver.mapper.dictionary.SysDictTypeMapper">
 
-    <select id="selectActiveByIdForUpdate"
-            resultType="com.capyjara.authorizationserver.entity.dictionary.SysDictTypeEntity">
-        SELECT id,
-               dict_code AS dictCode,
-               dict_name AS dictName,
-               description,
-               built_in_flag AS builtInFlag,
-               create_by AS createBy,
-               create_at AS createAt,
-               update_by AS updateBy,
-               update_at AS updateAt,
-               delete_at AS deleteAt,
-               delete_flag AS deleteFlag
-        FROM sys_dict_type
-        WHERE id = #{id}
-          AND delete_flag = 'NO'
-        FOR UPDATE
-    </select>
-
     <update id="softDeleteById">
         UPDATE sys_dict_type
         SET delete_flag = NULL,

@@ -42,7 +42,7 @@ Authorization Server 承担 OAuth2/OIDC、本地认证和架构文档分配的�
 - 本模块业务代码按技术层划分一级包：`controller`、`service`、`mapper`、`entity`；当业务用例要组合多个 Mapper 时增加 `repository` 层。每层可按业务域增加子包，例如用户持久化使用 `mapper.user`、`entity.user`，字典管理使用 `controller.dictionary`、`service.dictionary`、`repository.dictionary`、`mapper.dictionary`、`entity.dictionary`。
 - Mapper 接口仅声明方法，不使用 `@Select`、`@Update` 等注解承载 SQL。SQL 统一放在 `src/main/resources/mapper/` 下，按业务域和 Mapper 名称组织 XML，并用完整接口名作为 `namespace`；`application.yml` 配置 `mybatis-plus.mapper-locations: classpath*:/mapper/**/*.xml`，`@MapperScan` 扫描 `com.capyjara.authorizationserver.mapper` 根包。
 - 业务 Service/Repository 统一通过 MyBatis Mapper/XML 访问业务表，不直接使用 `JdbcTemplate`、`DataSource` 或 JDBC API；Spring Authorization Server 等框架要求的 JDBC Repository 不受此约束影响。
-- 单表简单用例可由 Service 依赖对应 Mapper；需要组合多个 Mapper 的用例通过按业务域划分的 Repository 聚合访问。Repository 封装查询条件、分页、锁定和写入；Service 保留业务校验、事务、异常语义和缓存失效。跨表聚合 Repository 不继承 MyBatis-Plus `IService`/`IRepository`，也不强制接口与实现类成对创建。
+- 单表简单用例可由 Service 依赖对应 Mapper；需要组合多个 Mapper 的用例通过按业务域划分的 Repository 聚合访问。Repository 封装查询条件、分页和写入；禁止使用 `SELECT ... FOR UPDATE`，不保留暗示加锁的查询方法名。Service 保留业务校验、事务、异常语义和缓存失效。跨表聚合 Repository 不继承 MyBatis-Plus `IService`/`IRepository`，也不强制接口与实现类成对创建。
 - Repository 可返回 MyBatis-Plus `Page<Entity>`；Service 将其转换为公共 `PageResult<DTO>`。分页类型只用于后端内部，不进入 HTTP API 契约。完整边界见 [后端持久化分层约定](../../../docs/architecture/backend-persistence.md)。
 - 请求/响应模型放在 `dto.<业务域>`，业务异常和错误码放在 `exception.<业务域>`；跨业务域的既有认证与 OAuth2 代码沿用当前包结构。
 - 认证流程专用类保留在 `authentication`，OAuth2 协议实现保留在 `oauth2`。调整既有包结构时，仅迁移对应职责代码并同步更新包扫描与引用，不做无关的大范围重构。
@@ -66,3 +66,10 @@ Authorization Server 承担 OAuth2/OIDC、本地认证和架构文档分配的�
 | 5 管理 API | CRUD、校验、审计、关联完整性 | 字典 Skill 或用户/角色架构专题 |
 
 首期任务是增量范围；当前完成情况以代码和验证记录为准。
+
+## 菜单管理维护
+
+- 接口和字段规则以 [角色权限设计第 12 节](../../../docs/architecture/role-permission.md) 为准；菜单类型和用户群体创建后禁止修改，编码及权限前缀允许修改。
+- MenuManagementService 使用 MenuRepository 聚合单表 Mapper，SQL 只放 XML。树查询保留匹配节点祖先；写操作使用普通查询校验、按 ID 更新和事务，不加查询悲观锁。业务日志直接打印，不绑定事务回调；写入日志描述操作已执行，不表示事务已提交。缓存提交后失效仍按公共缓存设计执行。
+- 操作配置整组软删除旧关联、插入新关联，空数组清空；角色功能接入时处理旧授权关联及权限缓存，本期只实现菜单定义管理。
+- 验证菜单树、循环、用户群体隔离、唯一冲突、类型不可变、启停、子菜单和角色删除保护、操作 ID 校验与事务。可用 `-DrunExternalMenuValidation=true -Dtest=MenuExternalStorageTest -Dsurefire.failIfNoSpecifiedTests=false` 对已初始化的联调库执行回滚测试。

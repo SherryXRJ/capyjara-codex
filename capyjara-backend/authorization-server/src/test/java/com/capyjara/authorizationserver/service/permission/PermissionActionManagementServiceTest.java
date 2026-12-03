@@ -32,25 +32,18 @@ class PermissionActionManagementServiceTest {
     }
 
     @Test
-    void logsWriteOnlyAfterTransactionCommit() {
+    void logsWriteImmediatelyWithoutTransactionSynchronization() {
         login();
         var logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory
                 .getLogger(PermissionActionManagementService.class);
         var appender = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
         appender.start();
         logger.addAppender(appender);
-        org.springframework.transaction.support.TransactionSynchronizationManager.initSynchronization();
         try {
             service.create(new CreatePermissionActionRequest("approve", "审核", null, 1));
-            assertThat(appender.list).isEmpty();
-            var callbacks = org.springframework.transaction.support.TransactionSynchronizationManager
-                    .getSynchronizations();
-            assertThat(callbacks).hasSize(1);
-            callbacks.forEach(org.springframework.transaction.support.TransactionSynchronization::afterCommit);
             assertThat(appender.list).hasSize(1);
-            assertThat(appender.list.getFirst().getFormattedMessage()).contains("created", "actorId=9");
+            assertThat(appender.list.getFirst().getFormattedMessage()).contains("create executed", "actorId=9");
         } finally {
-            org.springframework.transaction.support.TransactionSynchronizationManager.clearSynchronization();
             logger.detachAppender(appender);
             appender.stop();
         }
@@ -92,7 +85,7 @@ class PermissionActionManagementServiceTest {
     @Test
     void updatesNullableDescriptionAndDeletesUnreferencedCustomAction() {
         login();
-        when(mapper.selectActiveByIdForUpdate(3)).thenReturn(action("NO"));
+        when(mapper.selectById(3)).thenReturn(action("NO"));
         service.update(3, new UpdatePermissionActionRequest(" 审核 ", "  ", 8));
         verify(mapper).updateActionDetails(3, "审核", null, 8, 9);
         service.delete(3);
@@ -101,11 +94,11 @@ class PermissionActionManagementServiceTest {
 
     @Test
     void refusesBuiltInChangesAndReferencedDeletion() {
-        when(mapper.selectActiveByIdForUpdate(3)).thenReturn(action("YES"));
+        when(mapper.selectById(3)).thenReturn(action("YES"));
         assertError(() -> service.update(3, new UpdatePermissionActionRequest("修改", null, 1)),
                 PermissionActionApiErrorCodeEnum.BUILT_IN_ACTION_IMMUTABLE);
         assertError(() -> service.delete(3), PermissionActionApiErrorCodeEnum.BUILT_IN_ACTION_IMMUTABLE);
-        when(mapper.selectActiveByIdForUpdate(3)).thenReturn(action("NO"));
+        when(mapper.selectById(3)).thenReturn(action("NO"));
         when(mapper.countActiveMenuReferences(3)).thenReturn(1L);
         assertError(() -> service.delete(3), PermissionActionApiErrorCodeEnum.ACTION_IN_USE);
         verify(mapper, never()).softDeleteById(anyInt(), anyInt());

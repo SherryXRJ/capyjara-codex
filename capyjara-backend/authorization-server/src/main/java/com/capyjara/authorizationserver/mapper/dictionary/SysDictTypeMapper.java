@@ -6,7 +6,5 @@ import org.apache.ibatis.annotations.Param;
 
 public interface SysDictTypeMapper extends BaseMapper<SysDictTypeEntity> {
 
-    SysDictTypeEntity selectActiveByIdForUpdate(@Param("id") int id);
-
     int softDeleteById(@Param("id") int id, @Param("actorId") int actorId);
 }

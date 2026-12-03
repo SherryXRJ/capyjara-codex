@@ -4,6 +4,7 @@ import com.capyjara.common.web.api.ApiResponse;
 import com.capyjara.common.web.api.CommonApiErrorCodeEnum;
 import com.capyjara.authorizationserver.exception.dictionary.DictionaryApiException;
 import com.capyjara.authorizationserver.exception.permission.PermissionActionApiException;
+import com.capyjara.authorizationserver.exception.menu.MenuApiException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,6 +51,12 @@ public class ApiExceptionHandler {
             PermissionActionApiException exception, HttpServletRequest request) {
         logger.info("Permission action request rejected: path={}, code={}",
                 request.getRequestURI(), exception.getErrorCode().code());
+        return ResponseEntity.ok().body(ApiResponse.failure(exception.getErrorCode()));
+    }
+
+    @ExceptionHandler(MenuApiException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMenuException(MenuApiException exception, HttpServletRequest request) {
+        logger.info("Menu request rejected: path={}, code={}", request.getRequestURI(), exception.getErrorCode().code());
         return ResponseEntity.ok().body(ApiResponse.failure(exception.getErrorCode()));
     }
 

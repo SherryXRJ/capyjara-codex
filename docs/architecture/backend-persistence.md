@@ -25,7 +25,7 @@
 ### Repository
 
 - 只在一个业务用例需要组合多个单表 Mapper 时增加，按业务聚合组织并组合相关 Mapper，避免一个 Service 直接依赖多个 Mapper。
-- 暴露具有业务含义的数据访问方法，例如分页查询、锁定有效记录、统计关联数据、写入或软删除。
+- 暴露具有业务含义的数据访问方法，例如分页查询、读取有效记录、统计关联数据、写入或软删除。项目禁止 `SELECT ... FOR UPDATE` 查询，使用普通读取和条件更新，保留事务及唯一约束。
 - 将 MyBatis-Plus Wrapper、Mapper 调用和持久化细节留在 Repository/Mapper 层；Service 不构造 Wrapper。
 - 业务 Service/Repository 不直接使用 `JdbcTemplate`、`DataSource` 或 JDBC API；业务数据库访问经 MyBatis Mapper 和 XML 完成。框架要求的 JDBC Repository 属于框架集成，不适用此业务代码约束。
 - 不承载业务决策，例如是否允许删除内置记录、业务编码格式校验和对外错误语义，这些规则留在 Service。

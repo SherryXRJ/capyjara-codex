@@ -78,7 +78,7 @@ PageResult<WebUserResponse> response = PageResult.of(
 | 10000–19999 | 公共错误 | common-web |
 | 20000–29999 | 字典管理 | authorization-server |
 | 30000–39999 | 用户管理 | authorization-server |
-| 40000–49999 | 角色与权限管理 | authorization-server |
+| 40000–49999 | 角色与权限管理（菜单 40001–40008） | authorization-server |
 | 50000–59999 | 自定义登录认证 | authorization-server |
 
 已使用的编号保持稳定，不为其他语义复用。完整认证码及消息由 [认证专题](authentication.md) 维护。成功码和系统异常码为上述独立保留值，业务码前缀不用于推断 HTTP 状态。

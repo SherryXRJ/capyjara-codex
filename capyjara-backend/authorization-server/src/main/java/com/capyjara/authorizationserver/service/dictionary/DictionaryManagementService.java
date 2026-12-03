@@ -26,8 +26,6 @@ import com.capyjara.common.security.SecurityUtils;
 import com.capyjara.common.web.api.page.PageResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -90,14 +88,14 @@ public class DictionaryManagementService {
         executeUniqueWrite(() -> dictionaryRepository.insertType(entity),
                 DictionaryApiErrorCodeEnum.DICTIONARY_TYPE_CODE_EXISTS);
         cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, dictCode);
-        logAfterCommit(() -> logger.info("Dictionary type created: actorId={}, typeId={}",
-                actorId, entity.getId()));
+        logger.info("Dictionary type create executed: actorId={}, typeId={}",
+                actorId, entity.getId());
         return DictionaryTypeResponse.from(entity);
     }
 
     @Transactional
     public DictionaryTypeResponse updateType(int dictTypeId, UpdateDictionaryTypeRequest request) {
-        SysDictTypeEntity current = requireActiveTypeForUpdate(dictTypeId);
+        SysDictTypeEntity current = requireActiveType(dictTypeId);
         ensureMutable(current.getBuiltInFlag());
 
         String dictCode = normalizeCode(request.dictCode());
@@ -115,13 +113,13 @@ public class DictionaryManagementService {
         current.setDictCode(dictCode);
         current.setDictName(request.dictName().trim());
         current.setDescription(normalizeOptionalText(request.description()));
-        logAfterCommit(() -> logger.info("Dictionary type updated: actorId={}, typeId={}", actorId, dictTypeId));
+        logger.info("Dictionary type update executed: actorId={}, typeId={}", actorId, dictTypeId);
         return DictionaryTypeResponse.from(current);
     }
 
     @Transactional
     public void deleteType(int dictTypeId) {
-        SysDictTypeEntity current = requireActiveTypeForUpdate(dictTypeId);
+        SysDictTypeEntity current = requireActiveType(dictTypeId);
         ensureMutable(current.getBuiltInFlag());
 
         long activeValues = dictionaryRepository.countValuesForType(dictTypeId);
@@ -130,7 +128,7 @@ public class DictionaryManagementService {
         }
         int actorId = SecurityUtils.requireWebLoginUser().userId();
         dictionaryRepository.softDeleteType(dictTypeId, actorId);
-        logAfterCommit(() -> logger.info("Dictionary type deleted: actorId={}, typeId={}", actorId, dictTypeId));
+        logger.info("Dictionary type delete executed: actorId={}, typeId={}", actorId, dictTypeId);
         cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, current.getDictCode());
     }
 
@@ -157,7 +155,7 @@ public class DictionaryManagementService {
 
     @Transactional
     public DictionaryValueResponse createValue(int dictTypeId, CreateDictionaryValueRequest request) {
-        SysDictTypeEntity type = requireActiveTypeForUpdate(dictTypeId);
+        SysDictTypeEntity type = requireActiveType(dictTypeId);
         String dictValue = normalizeCode(request.dictValue());
         ensureValueCodeAvailable(dictTypeId, dictValue, null);
 
@@ -178,16 +176,16 @@ public class DictionaryManagementService {
         executeUniqueWrite(() -> dictionaryRepository.insertValue(entity),
                 DictionaryApiErrorCodeEnum.DICTIONARY_VALUE_EXISTS);
         cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, type.getDictCode());
-        logAfterCommit(() -> logger.info("Dictionary value created: actorId={}, typeId={}, valueId={}",
-                actorId, dictTypeId, entity.getId()));
+        logger.info("Dictionary value create executed: actorId={}, typeId={}, valueId={}",
+                actorId, dictTypeId, entity.getId());
         return DictionaryValueResponse.from(entity);
     }
 
     @Transactional
     public DictionaryValueResponse updateValue(
             int dictTypeId, int dictValueId, UpdateDictionaryValueRequest request) {
-        SysDictTypeEntity type = requireActiveTypeForUpdate(dictTypeId);
-        SysDictValueEntity current = requireActiveValueForUpdate(dictTypeId, dictValueId);
+        SysDictTypeEntity type = requireActiveType(dictTypeId);
+        SysDictValueEntity current = requireActiveValue(dictTypeId, dictValueId);
         ensureMutable(current.getBuiltInFlag());
 
         String dictValue = normalizeCode(request.dictValue());
@@ -206,20 +204,20 @@ public class DictionaryManagementService {
         current.setDictValue(dictValue);
         current.setDictLabel(request.dictLabel().trim());
         current.setSortOrder(request.sortOrder());
-        logAfterCommit(() -> logger.info("Dictionary value updated: actorId={}, typeId={}, valueId={}",
-                actorId, dictTypeId, dictValueId));
+        logger.info("Dictionary value update executed: actorId={}, typeId={}, valueId={}",
+                actorId, dictTypeId, dictValueId);
         return DictionaryValueResponse.from(current);
     }
 
     @Transactional
     public void deleteValue(int dictTypeId, int dictValueId) {
-        SysDictTypeEntity type = requireActiveTypeForUpdate(dictTypeId);
-        SysDictValueEntity value = requireActiveValueForUpdate(dictTypeId, dictValueId);
+        SysDictTypeEntity type = requireActiveType(dictTypeId);
+        SysDictValueEntity value = requireActiveValue(dictTypeId, dictValueId);
         ensureMutable(value.getBuiltInFlag());
         int actorId = SecurityUtils.requireWebLoginUser().userId();
         dictionaryRepository.softDeleteValue(dictTypeId, dictValueId, actorId);
-        logAfterCommit(() -> logger.info("Dictionary value deleted: actorId={}, typeId={}, valueId={}",
-                actorId, dictTypeId, dictValueId));
+        logger.info("Dictionary value delete executed: actorId={}, typeId={}, valueId={}",
+                actorId, dictTypeId, dictValueId);
         cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, type.getDictCode());
     }
 
@@ -231,24 +229,8 @@ public class DictionaryManagementService {
         return entity;
     }
 
-    private SysDictTypeEntity requireActiveTypeForUpdate(int dictTypeId) {
-        SysDictTypeEntity entity = dictionaryRepository.findTypeForUpdate(dictTypeId);
-        if (entity == null) {
-            throw new DictionaryApiException(DictionaryApiErrorCodeEnum.DICTIONARY_TYPE_NOT_FOUND);
-        }
-        return entity;
-    }
-
     private SysDictValueEntity requireActiveValue(int dictTypeId, int dictValueId) {
         SysDictValueEntity entity = dictionaryRepository.findValue(dictTypeId, dictValueId);
-        if (entity == null) {
-            throw new DictionaryApiException(DictionaryApiErrorCodeEnum.DICTIONARY_VALUE_NOT_FOUND);
-        }
-        return entity;
-    }
-
-    private SysDictValueEntity requireActiveValueForUpdate(int dictTypeId, int dictValueId) {
-        SysDictValueEntity entity = dictionaryRepository.findValueForUpdate(dictTypeId, dictValueId);
         if (entity == null) {
             throw new DictionaryApiException(DictionaryApiErrorCodeEnum.DICTIONARY_VALUE_NOT_FOUND);
         }
@@ -292,18 +274,6 @@ public class DictionaryManagementService {
             throw new DictionaryApiException(DictionaryApiErrorCodeEnum.INVALID_DICTIONARY_CODE);
         }
         return normalized;
-    }
-
-    private static void logAfterCommit(Runnable log) {
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            return;
-        }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                log.run();
-            }
-        });
     }
 
     private String normalizeOptionalText(String value) {

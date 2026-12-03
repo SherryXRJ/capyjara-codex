@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.capyjara.authorizationserver.mapper.menu.SysMenuMapper">
+    <sql id="columns">
+        id,
+               user_type AS userType,
+               parent_id AS parentId,
+               menu_code AS menuCode,
+               menu_name AS menuName,
+               menu_type AS menuType,
+               route_url AS routeUrl,
+               permission_prefix AS permissionPrefix,
+               menu_status AS menuStatus,
+               icon,
+               sort_order AS sortOrder,
+               create_by AS createBy,
+               create_at AS createAt,
+               update_by AS updateBy,
+               update_at AS updateAt,
+               delete_at AS deleteAt,
+               delete_flag AS deleteFlag
+    </sql>
+
+    <select id="selectActiveByUserType" resultType="com.capyjara.authorizationserver.entity.menu.SysMenuEntity">
+        SELECT <include refid="columns"/>
+        FROM sys_menu
+        WHERE user_type = #{userType} AND delete_flag = 'NO'
+        ORDER BY sort_order, id
+    </select>
+
+    <update id="updateDetails">
+        UPDATE sys_menu SET parent_id = #{menu.parentId}, menu_code = #{menu.menuCode},
+            menu_name = #{menu.menuName}, route_url = #{menu.routeUrl},
+            permission_prefix = #{menu.permissionPrefix}, icon = #{menu.icon}, sort_order = #{menu.sortOrder},
+            update_by = #{menu.updateBy}, update_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{menu.id} AND delete_flag = 'NO'
+    </update>
+
+    <update id="updateStatus">
+        UPDATE sys_menu SET menu_status = #{status}, update_by = #{actorId}, update_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id} AND delete_flag = 'NO'
+    </update>
+
+    <update id="softDelete">
+        UPDATE sys_menu SET delete_flag = NULL, delete_at = CURRENT_TIMESTAMP(3),
+            update_by = #{actorId}, update_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id} AND delete_flag = 'NO'
+    </update>
+</mapper>
