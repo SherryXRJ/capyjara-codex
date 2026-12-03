@@ -32,6 +32,31 @@ class PermissionActionManagementServiceTest {
     }
 
     @Test
+    void logsWriteOnlyAfterTransactionCommit() {
+        login();
+        var logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory
+                .getLogger(PermissionActionManagementService.class);
+        var appender = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
+        appender.start();
+        logger.addAppender(appender);
+        org.springframework.transaction.support.TransactionSynchronizationManager.initSynchronization();
+        try {
+            service.create(new CreatePermissionActionRequest("approve", "审核", null, 1));
+            assertThat(appender.list).isEmpty();
+            var callbacks = org.springframework.transaction.support.TransactionSynchronizationManager
+                    .getSynchronizations();
+            assertThat(callbacks).hasSize(1);
+            callbacks.forEach(org.springframework.transaction.support.TransactionSynchronization::afterCommit);
+            assertThat(appender.list).hasSize(1);
+            assertThat(appender.list.getFirst().getFormattedMessage()).contains("created", "actorId=9");
+        } finally {
+            org.springframework.transaction.support.TransactionSynchronizationManager.clearSynchronization();
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+    }
+
+    @Test
     void mapsFilteredPageAndTotals() {
         var query = new PermissionActionQuery();
         query.setPage(2);

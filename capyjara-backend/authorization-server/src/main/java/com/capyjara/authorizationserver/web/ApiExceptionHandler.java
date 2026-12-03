@@ -37,14 +37,19 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler(DictionaryApiException.class)
-    public ResponseEntity<ApiResponse<Void>> handleDictionaryException(DictionaryApiException exception) {
+    public ResponseEntity<ApiResponse<Void>> handleDictionaryException(
+            DictionaryApiException exception, HttpServletRequest request) {
+        logger.info("Dictionary request rejected: path={}, code={}",
+                request.getRequestURI(), exception.getErrorCode().code());
         return ResponseEntity.ok()
                 .body(ApiResponse.failure(exception.getErrorCode()));
     }
 
     @ExceptionHandler(PermissionActionApiException.class)
     public ResponseEntity<ApiResponse<Void>> handlePermissionActionException(
-            PermissionActionApiException exception) {
+            PermissionActionApiException exception, HttpServletRequest request) {
+        logger.info("Permission action request rejected: path={}, code={}",
+                request.getRequestURI(), exception.getErrorCode().code());
         return ResponseEntity.ok().body(ApiResponse.failure(exception.getErrorCode()));
     }
 

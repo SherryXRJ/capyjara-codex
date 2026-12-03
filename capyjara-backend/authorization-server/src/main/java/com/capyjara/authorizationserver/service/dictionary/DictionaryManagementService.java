@@ -24,6 +24,10 @@ import com.capyjara.common.core.enums.DeleteFlagEnum;
 import com.capyjara.common.core.enums.YesNoFlagEnum;
 import com.capyjara.common.security.SecurityUtils;
 import com.capyjara.common.web.api.page.PageResult;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +35,8 @@ import org.springframework.util.StringUtils;
 
 @Service
 public class DictionaryManagementService {
+
+    private static final Logger logger = LoggerFactory.getLogger(DictionaryManagementService.class);
 
     private static final int MAX_CODE_LENGTH = 64;
     private static final Pattern DICTIONARY_CODE_PATTERN = Pattern.compile("[A-Z][A-Z0-9_]*");
@@ -54,6 +60,8 @@ public class DictionaryManagementService {
                 : null;
         Page<SysDictTypeEntity> result = dictionaryRepository.findTypes(
                 query.getPage(), query.getSize(), dictCode, dictName);
+        logger.debug("Dictionary types queried: page={}, size={}, total={}, returned={}",
+                result.getCurrent(), result.getSize(), result.getTotal(), result.getRecords().size());
         return toPageResult(result, DictionaryTypeResponse::from);
     }
 
@@ -82,6 +90,8 @@ public class DictionaryManagementService {
         executeUniqueWrite(() -> dictionaryRepository.insertType(entity),
                 DictionaryApiErrorCodeEnum.DICTIONARY_TYPE_CODE_EXISTS);
         cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, dictCode);
+        logAfterCommit(() -> logger.info("Dictionary type created: actorId={}, typeId={}",
+                actorId, entity.getId()));
         return DictionaryTypeResponse.from(entity);
     }
 
@@ -105,6 +115,7 @@ public class DictionaryManagementService {
         current.setDictCode(dictCode);
         current.setDictName(request.dictName().trim());
         current.setDescription(normalizeOptionalText(request.description()));
+        logAfterCommit(() -> logger.info("Dictionary type updated: actorId={}, typeId={}", actorId, dictTypeId));
         return DictionaryTypeResponse.from(current);
     }
 
@@ -117,7 +128,9 @@ public class DictionaryManagementService {
         if (activeValues > 0) {
             throw new DictionaryApiException(DictionaryApiErrorCodeEnum.DICTIONARY_TYPE_HAS_VALUES);
         }
-        dictionaryRepository.softDeleteType(dictTypeId, SecurityUtils.requireWebLoginUser().userId());
+        int actorId = SecurityUtils.requireWebLoginUser().userId();
+        dictionaryRepository.softDeleteType(dictTypeId, actorId);
+        logAfterCommit(() -> logger.info("Dictionary type deleted: actorId={}, typeId={}", actorId, dictTypeId));
         cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, current.getDictCode());
     }
 
@@ -132,6 +145,8 @@ public class DictionaryManagementService {
                 : null;
         Page<SysDictValueEntity> result = dictionaryRepository.findValues(
                 dictTypeId, query.getPage(), query.getSize(), dictValue, dictLabel);
+        logger.debug("Dictionary values queried: typeId={}, page={}, size={}, total={}, returned={}",
+                dictTypeId, result.getCurrent(), result.getSize(), result.getTotal(), result.getRecords().size());
         return toPageResult(result, DictionaryValueResponse::from);
     }
 
@@ -163,6 +178,8 @@ public class DictionaryManagementService {
         executeUniqueWrite(() -> dictionaryRepository.insertValue(entity),
                 DictionaryApiErrorCodeEnum.DICTIONARY_VALUE_EXISTS);
         cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, type.getDictCode());
+        logAfterCommit(() -> logger.info("Dictionary value created: actorId={}, typeId={}, valueId={}",
+                actorId, dictTypeId, entity.getId()));
         return DictionaryValueResponse.from(entity);
     }
 
@@ -176,18 +193,21 @@ public class DictionaryManagementService {
         String dictValue = normalizeCode(request.dictValue());
         ensureValueCodeAvailable(dictTypeId, dictValue, dictValueId);
 
+        int actorId = SecurityUtils.requireWebLoginUser().userId();
         executeUniqueWrite(() -> dictionaryRepository.updateValue(
                         dictTypeId,
                         dictValueId,
                         dictValue,
                         request.dictLabel().trim(),
                         request.sortOrder(),
-                        SecurityUtils.requireWebLoginUser().userId()),
+                        actorId),
                 DictionaryApiErrorCodeEnum.DICTIONARY_VALUE_EXISTS);
         cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, type.getDictCode());
         current.setDictValue(dictValue);
         current.setDictLabel(request.dictLabel().trim());
         current.setSortOrder(request.sortOrder());
+        logAfterCommit(() -> logger.info("Dictionary value updated: actorId={}, typeId={}, valueId={}",
+                actorId, dictTypeId, dictValueId));
         return DictionaryValueResponse.from(current);
     }
 
@@ -196,8 +216,10 @@ public class DictionaryManagementService {
         SysDictTypeEntity type = requireActiveTypeForUpdate(dictTypeId);
         SysDictValueEntity value = requireActiveValueForUpdate(dictTypeId, dictValueId);
         ensureMutable(value.getBuiltInFlag());
-        dictionaryRepository.softDeleteValue(
-                dictTypeId, dictValueId, SecurityUtils.requireWebLoginUser().userId());
+        int actorId = SecurityUtils.requireWebLoginUser().userId();
+        dictionaryRepository.softDeleteValue(dictTypeId, dictValueId, actorId);
+        logAfterCommit(() -> logger.info("Dictionary value deleted: actorId={}, typeId={}, valueId={}",
+                actorId, dictTypeId, dictValueId));
         cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, type.getDictCode());
     }
 
@@ -270,6 +292,18 @@ public class DictionaryManagementService {
             throw new DictionaryApiException(DictionaryApiErrorCodeEnum.INVALID_DICTIONARY_CODE);
         }
         return normalized;
+    }
+
+    private static void logAfterCommit(Runnable log) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                log.run();
+            }
+        });
     }
 
     private String normalizeOptionalText(String value) {

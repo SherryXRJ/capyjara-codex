@@ -19,6 +19,10 @@ import com.capyjara.common.core.enums.DeleteFlagEnum;
 import com.capyjara.common.core.enums.YesNoFlagEnum;
 import com.capyjara.common.security.SecurityUtils;
 import com.capyjara.common.web.api.page.PageResult;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +30,8 @@ import org.springframework.util.StringUtils;
 
 @Service
 public class PermissionActionManagementService {
+
+    private static final Logger logger = LoggerFactory.getLogger(PermissionActionManagementService.class);
 
     private static final Pattern ACTION_CODE_PATTERN = Pattern.compile("[a-z][a-z0-9_]*");
 
@@ -47,6 +53,8 @@ public class PermissionActionManagementService {
         List<PermissionActionResponse> records = result.getRecords().stream()
                 .map(PermissionActionResponse::from)
                 .toList();
+        logger.debug("Permission actions queried: page={}, size={}, total={}, returned={}",
+                result.getCurrent(), result.getSize(), result.getTotal(), records.size());
         return PageResult.of(result.getCurrent(), (int) result.getSize(), result.getTotal(), records);
     }
 
@@ -78,6 +86,8 @@ public class PermissionActionManagementService {
         } catch (DuplicateKeyException exception) {
             throw new PermissionActionApiException(PermissionActionApiErrorCodeEnum.ACTION_CODE_EXISTS);
         }
+        logAfterCommit(() -> logger.info("Permission action created: actorId={}, actionId={}",
+                actorId, entity.getId()));
         return PermissionActionResponse.from(entity);
     }
 
@@ -95,6 +105,7 @@ public class PermissionActionManagementService {
         current.setActionName(request.actionName().trim());
         current.setDescription(normalizeOptionalText(request.description()));
         current.setSortOrder(request.sortOrder());
+        logAfterCommit(() -> logger.info("Permission action updated: actorId={}, actionId={}", actorId, actionId));
         return PermissionActionResponse.from(current);
     }
 
@@ -105,7 +116,9 @@ public class PermissionActionManagementService {
         if (permissionActionMapper.countActiveMenuReferences(actionId) > 0) {
             throw new PermissionActionApiException(PermissionActionApiErrorCodeEnum.ACTION_IN_USE);
         }
-        permissionActionMapper.softDeleteById(actionId, SecurityUtils.requireWebLoginUser().userId());
+        int actorId = SecurityUtils.requireWebLoginUser().userId();
+        permissionActionMapper.softDeleteById(actionId, actorId);
+        logAfterCommit(() -> logger.info("Permission action deleted: actorId={}, actionId={}", actorId, actionId));
     }
 
     private SysPermissionActionEntity requireActive(int actionId) {
@@ -136,6 +149,18 @@ public class PermissionActionManagementService {
             throw new PermissionActionApiException(PermissionActionApiErrorCodeEnum.INVALID_ACTION_CODE);
         }
         return normalized;
+    }
+
+    private static void logAfterCommit(Runnable log) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                log.run();
+            }
+        });
     }
 
     private String normalizeOptionalText(String value) {
