@@ -49,7 +49,7 @@ public class WebUserAuthenticationProvider implements AuthenticationProvider {
     public Authentication authenticate(Authentication authentication) {
         String account = authentication.getName();
         if (loginAttemptService.isLocked(account)) {
-            throw new LockedException(AuthenticationApiErrorCode.ACCOUNT_LOCKED.message());
+            throw new LockedException(AuthenticationApiErrorCodeEnum.ACCOUNT_LOCKED.message());
         }
 
         UserDetails user;
@@ -57,15 +57,15 @@ public class WebUserAuthenticationProvider implements AuthenticationProvider {
             user = userDetailsService.loadUserByUsername(account);
         } catch (UsernameNotFoundException exception) {
             loginAttemptService.recordFailure(account, failureThreshold, lockDuration);
-            throw new BadCredentialsException(AuthenticationApiErrorCode.INVALID_CREDENTIALS.message());
+            throw new BadCredentialsException(AuthenticationApiErrorCodeEnum.INVALID_CREDENTIALS.message());
         }
         if (!passwordEncoder.matches(String.valueOf(authentication.getCredentials()), user.getPassword())) {
             loginAttemptService.recordFailure(account, failureThreshold, lockDuration);
-            throw new BadCredentialsException(AuthenticationApiErrorCode.INVALID_CREDENTIALS.message());
+            throw new BadCredentialsException(AuthenticationApiErrorCodeEnum.INVALID_CREDENTIALS.message());
         }
 
         if (!user.isEnabled()) {
-            throw new DisabledException(AuthenticationApiErrorCode.ACCOUNT_DISABLED.message());
+            throw new DisabledException(AuthenticationApiErrorCodeEnum.ACCOUNT_DISABLED.message());
         }
         loginAttemptService.clear(account);
         return UsernamePasswordAuthenticationToken.authenticated(

@@ -18,7 +18,7 @@ description: 在本项目实现或验证 JSON 登录、验证码、失败锁定�
 - 本地账号认证接入 Spring Security 认证链，用户持久化使用现有 MyBatis-Plus Mapper，密码按认证专题使用 BCrypt。
 - JSON 登录校验、PNG 算术验证码、一次性消费、TTL、失败计数与锁定按认证专题执行。验证码错误不计入密码错误次数，停用账号提示在凭据验证后返回。
 - 维护成功后的 SecurityContext、Session ID 更新、保存授权请求继续地址及登出清理。
-- 使用 AuthenticationApiErrorCode 的认证专属号段，码值和中文提示以认证专题为准。预期登录失败返回 HTTP 200；请求格式错误使用公共码；基础设施故障映射系统错误。
+- 使用 AuthenticationApiErrorCodeEnum 的认证专属号段，码值和中文提示以认证专题为准。预期登录失败返回 HTTP 200；请求格式错误使用公共码；基础设施故障映射系统错误。
 - MVC Advice、AuthenticationEntryPoint、AccessDeniedHandler 和登录 Filter Handler 各处理所属阶段。Security 未认证、权限及 CSRF 拒绝按公共契约保留 HTTP 状态，协议响应按 OAuth2 Skill 联合检查。
 
 ### Redis Session Jackson 序列化工作清单

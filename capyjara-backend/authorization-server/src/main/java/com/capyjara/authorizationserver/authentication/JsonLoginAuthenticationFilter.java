@@ -5,7 +5,7 @@ import java.io.IOException;
 import com.capyjara.authorizationserver.oauth2.AuthorizationServerUserPrincipal;
 import com.capyjara.common.web.api.ApiErrorCode;
 import com.capyjara.common.web.api.ApiResponse;
-import com.capyjara.common.web.api.CommonApiErrorCode;
+import com.capyjara.common.web.api.CommonApiErrorCodeEnum;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -60,7 +60,7 @@ public class JsonLoginAuthenticationFilter extends AbstractAuthenticationProcess
         });
         setAuthenticationFailureHandler((request, response, exception) -> {
             ApiErrorCode errorCode = mapErrorCode(exception);
-            response.setStatus(errorCode == CommonApiErrorCode.INTERNAL_ERROR ? 500 : 200);
+            response.setStatus(errorCode == CommonApiErrorCodeEnum.INTERNAL_ERROR ? 500 : 200);
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             objectMapper.writeValue(response.getOutputStream(), ApiResponse.failure(errorCode));
         });
@@ -107,20 +107,20 @@ public class JsonLoginAuthenticationFilter extends AbstractAuthenticationProcess
 
     private static ApiErrorCode mapErrorCode(AuthenticationException exception) {
         if (exception instanceof InvalidLoginRequestException) {
-            return CommonApiErrorCode.INVALID_REQUEST;
+            return CommonApiErrorCodeEnum.INVALID_REQUEST;
         }
         if (exception instanceof CaptchaInvalidException) {
-            return AuthenticationApiErrorCode.CAPTCHA_INVALID;
+            return AuthenticationApiErrorCodeEnum.CAPTCHA_INVALID;
         }
         if (exception instanceof LockedException) {
-            return AuthenticationApiErrorCode.ACCOUNT_LOCKED;
+            return AuthenticationApiErrorCodeEnum.ACCOUNT_LOCKED;
         }
         if (exception instanceof DisabledException) {
-            return AuthenticationApiErrorCode.ACCOUNT_DISABLED;
+            return AuthenticationApiErrorCodeEnum.ACCOUNT_DISABLED;
         }
         if (exception instanceof BadCredentialsException) {
-            return AuthenticationApiErrorCode.INVALID_CREDENTIALS;
+            return AuthenticationApiErrorCodeEnum.INVALID_CREDENTIALS;
         }
-        return CommonApiErrorCode.INTERNAL_ERROR;
+        return CommonApiErrorCodeEnum.INTERNAL_ERROR;
     }
 }

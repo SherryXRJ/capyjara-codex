@@ -8,6 +8,10 @@
 - 使用 `/Users/xurunjie/Development/apache-maven-3.8.6/bin/mvn`，沿用该安装的 `conf/settings.xml`、镜像和本地仓库配置。
 - 不通过 `-Dmaven.repo.local` 改写本地仓库路径，不在项目内创建 `.m2/repository`，不修改全局 Maven/JDK 环境变量。
 
+## Java 命名
+
+- 项目自定义枚举类型统一使用 `Enum` 后缀，文件名与类型名一致；框架和第三方枚举沿用其原名。
+
 ## 依赖管理
 
 - Spring 相关依赖优先由 Spring Boot BOM 统一管理；使用 Spring Cloud 时，按官方兼容矩阵选择对应 Release Train，不随意覆盖 BOM 管理的版本。导入 Cloud BOM 只管理依赖版本，本身不代表要引入 Cloud 运行组件。

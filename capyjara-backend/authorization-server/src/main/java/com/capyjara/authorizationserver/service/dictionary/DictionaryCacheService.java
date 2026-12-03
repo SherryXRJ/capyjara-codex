@@ -8,7 +8,7 @@ import com.alicp.jetcache.anno.CacheType;
 import com.capyjara.authorizationserver.dto.dictionary.DictionaryResponses.DictionaryOptionResponse;
 import com.capyjara.authorizationserver.entity.dictionary.SysDictTypeEntity;
 import com.capyjara.authorizationserver.entity.dictionary.SysDictValueEntity;
-import com.capyjara.authorizationserver.exception.dictionary.DictionaryApiErrorCode;
+import com.capyjara.authorizationserver.exception.dictionary.DictionaryApiErrorCodeEnum;
 import com.capyjara.authorizationserver.exception.dictionary.DictionaryApiException;
 import com.capyjara.authorizationserver.mapper.dictionary.SysDictTypeMapper;
 import com.capyjara.authorizationserver.mapper.dictionary.SysDictValueMapper;
@@ -32,7 +32,7 @@ public class DictionaryCacheService {
         var type = typeMapper.selectOne(new LambdaQueryWrapper<SysDictTypeEntity>()
                 .eq(SysDictTypeEntity::getDictCode, dictCode));
         if (type == null) {
-            throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_TYPE_NOT_FOUND);
+            throw new DictionaryApiException(DictionaryApiErrorCodeEnum.DICTIONARY_TYPE_NOT_FOUND);
         }
         return valueMapper.selectList(new LambdaQueryWrapper<SysDictValueEntity>()
                         .eq(SysDictValueEntity::getDictTypeId, type.getId())

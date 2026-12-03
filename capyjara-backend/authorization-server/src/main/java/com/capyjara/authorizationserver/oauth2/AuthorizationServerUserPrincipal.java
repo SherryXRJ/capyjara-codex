@@ -1,6 +1,6 @@
 package com.capyjara.authorizationserver.oauth2;
 
-import com.capyjara.common.core.enums.UserType;
+import com.capyjara.common.core.enums.UserTypeEnum;
 
 /**
  * Identity and profile data required by OAuth2/OIDC token customization.
@@ -11,7 +11,7 @@ public interface AuthorizationServerUserPrincipal extends java.io.Serializable {
 
     int userId();
 
-    UserType userType();
+    UserTypeEnum userType();
 
     String displayName();
 

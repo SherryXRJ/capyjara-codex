@@ -2,7 +2,7 @@ package com.capyjara.authorizationserver.exception.dictionary;
 
 import com.capyjara.common.web.api.ApiErrorCode;
 
-public enum DictionaryApiErrorCode implements ApiErrorCode {
+public enum DictionaryApiErrorCodeEnum implements ApiErrorCode {
     INVALID_DICTIONARY_CODE(20001, "字典编码须以英文字母开头，且仅包含英文字母、数字和下划线"),
     DICTIONARY_TYPE_NOT_FOUND(20002, "字典类型不存在"),
     DICTIONARY_VALUE_NOT_FOUND(20003, "字典值不存在"),
@@ -15,7 +15,7 @@ public enum DictionaryApiErrorCode implements ApiErrorCode {
     private final int code;
     private final String message;
 
-    DictionaryApiErrorCode(int code, String message) {
+    DictionaryApiErrorCodeEnum(int code, String message) {
         this.code = code;
         this.message = message;
     }

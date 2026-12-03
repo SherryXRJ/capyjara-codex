@@ -1,6 +1,6 @@
 package com.capyjara.authorizationserver.oauth2;
 
-import com.capyjara.common.core.enums.UserType;
+import com.capyjara.common.core.enums.UserTypeEnum;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -462,8 +462,8 @@ class ExternalStorageValidationTest {
         }
 
         @Override
-        public UserType userType() {
-            return UserType.WEB;
+        public UserTypeEnum userType() {
+            return UserTypeEnum.WEB;
         }
 
         @Override

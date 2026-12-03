@@ -87,7 +87,7 @@ sequenceDiagram
 
 自有 API 响应的 `code` 使用整数。成功返回 HTTP 200 / JSON `code=200`，用户基本资料和可选的 `continueUrl` 位于 `data`。验证码接口的 `captchaId`、PNG `imageData` 和 CSRF Token 对象也位于各自响应的 `data` 中。登录 JSON 格式错误、必填字段缺失使用公共 `INVALID_REQUEST=10001`，HTTP 状态为 200。数据库或 Redis 故障等未预期异常使用公共 `INTERNAL_ERROR=500`，HTTP 状态为 500 或适用的 5xx。
 
-自定义登录失败使用认证模块的 `AuthenticationApiErrorCode`，预留独立号段 `50000–59999`。以下结果统一返回 HTTP 200，`data=null`。
+自定义登录失败使用认证模块的 `AuthenticationApiErrorCodeEnum`，预留独立号段 `50000–59999`。以下结果统一返回 HTTP 200，`data=null`。
 
 | Code | 枚举名称 | 默认 message | 场景 |
 |---|---|---|---|

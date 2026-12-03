@@ -9,7 +9,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.capyjara.authorizationserver.exception.dictionary.DictionaryApiErrorCode;
+import com.capyjara.authorizationserver.exception.dictionary.DictionaryApiErrorCodeEnum;
 import com.capyjara.authorizationserver.exception.dictionary.DictionaryApiException;
 import com.capyjara.authorizationserver.dto.dictionary.DictionaryRequests.CreateDictionaryTypeRequest;
 import com.capyjara.authorizationserver.dto.dictionary.DictionaryRequests.CreateDictionaryValueRequest;
@@ -24,6 +24,8 @@ import com.capyjara.authorizationserver.entity.dictionary.SysDictValueEntity;
 import com.capyjara.authorizationserver.mapper.dictionary.SysDictTypeMapper;
 import com.capyjara.authorizationserver.mapper.dictionary.SysDictValueMapper;
 import com.capyjara.common.cache.CacheInvalidator;
+import com.capyjara.common.core.enums.YesNoFlagEnum;
+import com.capyjara.common.core.enums.DeleteFlagEnum;
 import com.capyjara.common.security.SecurityUtils;
 import com.capyjara.common.web.api.page.PageResult;
 import org.springframework.dao.DuplicateKeyException;
@@ -34,8 +36,6 @@ import org.springframework.util.StringUtils;
 @Service
 public class DictionaryManagementService {
 
-    private static final String ACTIVE_FLAG = "NO";
-    private static final String BUILT_IN_FLAG = "YES";
     private static final int MAX_CODE_LENGTH = 64;
     private static final Pattern DICTIONARY_CODE_PATTERN = Pattern.compile("[A-Z][A-Z0-9_]*");
 
@@ -85,15 +85,15 @@ public class DictionaryManagementService {
         entity.setDictCode(dictCode);
         entity.setDictName(request.dictName().trim());
         entity.setDescription(normalizeOptionalText(request.description()));
-        entity.setBuiltInFlag("NO");
+        entity.setBuiltInFlag(YesNoFlagEnum.NO.code());
         entity.setCreateBy(actorId);
         entity.setCreateAt(now);
         entity.setUpdateBy(actorId);
         entity.setUpdateAt(now);
-        entity.setDeleteFlag(ACTIVE_FLAG);
+        entity.setDeleteFlag(DeleteFlagEnum.NOT_DELETED.code());
 
         executeUniqueWrite(() -> dictTypeMapper.insert(entity),
-                DictionaryApiErrorCode.DICTIONARY_TYPE_CODE_EXISTS);
+                DictionaryApiErrorCodeEnum.DICTIONARY_TYPE_CODE_EXISTS);
         cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, dictCode);
         return DictionaryTypeResponse.from(entity);
     }
@@ -116,7 +116,7 @@ public class DictionaryManagementService {
                         .set(SysDictTypeEntity::getDescription, normalizeOptionalText(request.description()))
                         .set(SysDictTypeEntity::getUpdateBy, actorId)
                         .set(SysDictTypeEntity::getUpdateAt, LocalDateTime.now())),
-                DictionaryApiErrorCode.DICTIONARY_TYPE_CODE_EXISTS);
+                DictionaryApiErrorCodeEnum.DICTIONARY_TYPE_CODE_EXISTS);
         cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, current.getDictCode(), dictCode);
         current.setDictCode(dictCode);
         current.setDictName(request.dictName().trim());
@@ -132,7 +132,7 @@ public class DictionaryManagementService {
         Long activeValues = dictValueMapper.selectCount(new LambdaQueryWrapper<SysDictValueEntity>()
                 .eq(SysDictValueEntity::getDictTypeId, dictTypeId));
         if (activeValues > 0) {
-            throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_TYPE_HAS_VALUES);
+            throw new DictionaryApiException(DictionaryApiErrorCodeEnum.DICTIONARY_TYPE_HAS_VALUES);
         }
         dictTypeMapper.softDeleteById(dictTypeId, SecurityUtils.requireWebLoginUser().userId());
         cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, current.getDictCode());
@@ -174,15 +174,15 @@ public class DictionaryManagementService {
         entity.setDictValue(dictValue);
         entity.setDictLabel(request.dictLabel().trim());
         entity.setSortOrder(request.sortOrder());
-        entity.setBuiltInFlag("NO");
+        entity.setBuiltInFlag(YesNoFlagEnum.NO.code());
         entity.setCreateBy(actorId);
         entity.setCreateAt(now);
         entity.setUpdateBy(actorId);
         entity.setUpdateAt(now);
-        entity.setDeleteFlag(ACTIVE_FLAG);
+        entity.setDeleteFlag(DeleteFlagEnum.NOT_DELETED.code());
 
         executeUniqueWrite(() -> dictValueMapper.insert(entity),
-                DictionaryApiErrorCode.DICTIONARY_VALUE_EXISTS);
+                DictionaryApiErrorCodeEnum.DICTIONARY_VALUE_EXISTS);
         cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, type.getDictCode());
         return DictionaryValueResponse.from(entity);
     }
@@ -197,7 +197,7 @@ public class DictionaryManagementService {
         String dictValue = normalizeCode(request.dictValue());
         if (!dictValue.equals(current.getDictValue())
                 && valueReferenceChecker.isReferenced(type.getDictCode(), current.getDictValue())) {
-            throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_VALUE_IN_USE);
+            throw new DictionaryApiException(DictionaryApiErrorCodeEnum.DICTIONARY_VALUE_IN_USE);
         }
         ensureValueCodeAvailable(dictTypeId, dictValue, dictValueId);
 
@@ -211,7 +211,7 @@ public class DictionaryManagementService {
                         .set(SysDictValueEntity::getSortOrder, request.sortOrder())
                         .set(SysDictValueEntity::getUpdateBy, SecurityUtils.requireWebLoginUser().userId())
                         .set(SysDictValueEntity::getUpdateAt, LocalDateTime.now())),
-                DictionaryApiErrorCode.DICTIONARY_VALUE_EXISTS);
+                DictionaryApiErrorCodeEnum.DICTIONARY_VALUE_EXISTS);
         cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, type.getDictCode());
         current.setDictValue(dictValue);
         current.setDictLabel(request.dictLabel().trim());
@@ -225,7 +225,7 @@ public class DictionaryManagementService {
         SysDictValueEntity value = requireActiveValueForUpdate(dictTypeId, dictValueId);
         ensureMutable(value.getBuiltInFlag());
         if (valueReferenceChecker.isReferenced(type.getDictCode(), value.getDictValue())) {
-            throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_VALUE_IN_USE);
+            throw new DictionaryApiException(DictionaryApiErrorCodeEnum.DICTIONARY_VALUE_IN_USE);
         }
         dictValueMapper.softDeleteById(dictValueId, dictTypeId, SecurityUtils.requireWebLoginUser().userId());
         cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, type.getDictCode());
@@ -234,7 +234,7 @@ public class DictionaryManagementService {
     private SysDictTypeEntity requireActiveType(int dictTypeId) {
         SysDictTypeEntity entity = dictTypeMapper.selectById(dictTypeId);
         if (entity == null) {
-            throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_TYPE_NOT_FOUND);
+            throw new DictionaryApiException(DictionaryApiErrorCodeEnum.DICTIONARY_TYPE_NOT_FOUND);
         }
         return entity;
     }
@@ -242,7 +242,7 @@ public class DictionaryManagementService {
     private SysDictTypeEntity requireActiveTypeForUpdate(int dictTypeId) {
         SysDictTypeEntity entity = dictTypeMapper.selectActiveByIdForUpdate(dictTypeId);
         if (entity == null) {
-            throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_TYPE_NOT_FOUND);
+            throw new DictionaryApiException(DictionaryApiErrorCodeEnum.DICTIONARY_TYPE_NOT_FOUND);
         }
         return entity;
     }
@@ -252,7 +252,7 @@ public class DictionaryManagementService {
                 .eq(SysDictValueEntity::getId, dictValueId)
                 .eq(SysDictValueEntity::getDictTypeId, dictTypeId));
         if (entity == null) {
-            throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_VALUE_NOT_FOUND);
+            throw new DictionaryApiException(DictionaryApiErrorCodeEnum.DICTIONARY_VALUE_NOT_FOUND);
         }
         return entity;
     }
@@ -260,7 +260,7 @@ public class DictionaryManagementService {
     private SysDictValueEntity requireActiveValueForUpdate(int dictTypeId, int dictValueId) {
         SysDictValueEntity entity = dictValueMapper.selectActiveByIdForUpdate(dictValueId, dictTypeId);
         if (entity == null) {
-            throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_VALUE_NOT_FOUND);
+            throw new DictionaryApiException(DictionaryApiErrorCodeEnum.DICTIONARY_VALUE_NOT_FOUND);
         }
         return entity;
     }
@@ -272,7 +272,7 @@ public class DictionaryManagementService {
             queryWrapper.ne(SysDictTypeEntity::getId, excludedTypeId);
         }
         if (dictTypeMapper.selectCount(queryWrapper) > 0) {
-            throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_TYPE_CODE_EXISTS);
+            throw new DictionaryApiException(DictionaryApiErrorCodeEnum.DICTIONARY_TYPE_CODE_EXISTS);
         }
     }
 
@@ -284,13 +284,13 @@ public class DictionaryManagementService {
             queryWrapper.ne(SysDictValueEntity::getId, excludedValueId);
         }
         if (dictValueMapper.selectCount(queryWrapper) > 0) {
-            throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_VALUE_EXISTS);
+            throw new DictionaryApiException(DictionaryApiErrorCodeEnum.DICTIONARY_VALUE_EXISTS);
         }
     }
 
     private void ensureMutable(String builtInFlag) {
-        if (BUILT_IN_FLAG.equals(builtInFlag)) {
-            throw new DictionaryApiException(DictionaryApiErrorCode.BUILT_IN_DICTIONARY_IMMUTABLE);
+        if (YesNoFlagEnum.YES.code().equals(builtInFlag)) {
+            throw new DictionaryApiException(DictionaryApiErrorCodeEnum.BUILT_IN_DICTIONARY_IMMUTABLE);
         }
     }
 
@@ -299,7 +299,7 @@ public class DictionaryManagementService {
                 page.getRecords().stream().map(converter).toList());
     }
 
-    private static void executeUniqueWrite(Runnable write, DictionaryApiErrorCode duplicateCode) {
+    private static void executeUniqueWrite(Runnable write, DictionaryApiErrorCodeEnum duplicateCode) {
         try {
             write.run();
         } catch (DuplicateKeyException exception) {
@@ -310,7 +310,7 @@ public class DictionaryManagementService {
     private String normalizeCode(String value) {
         String normalized = value.trim().toUpperCase(Locale.ROOT);
         if (normalized.length() > MAX_CODE_LENGTH || !DICTIONARY_CODE_PATTERN.matcher(normalized).matches()) {
-            throw new DictionaryApiException(DictionaryApiErrorCode.INVALID_DICTIONARY_CODE);
+            throw new DictionaryApiException(DictionaryApiErrorCodeEnum.INVALID_DICTIONARY_CODE);
         }
         return normalized;
     }

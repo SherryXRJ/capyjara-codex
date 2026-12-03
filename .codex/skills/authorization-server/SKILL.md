@@ -29,7 +29,7 @@ Authorization Server 承担 OAuth2/OIDC、本地认证和架构文档分配的�
 
 ## 后端工程布局
 
-- 跨模块稳定字典枚举统一使用 common-core 的 UserType、EnableStatus，边界见 [公共核心契约](../../../docs/architecture/common-core.md)。公共枚举保持无框架依赖，不重复定义在业务服务内；变更编码时同步核对初始化 SQL、Token 与 Session 兼容性。
+- 跨模块稳定字典枚举统一使用 common-core 的 UserTypeEnum、EnableStatusEnum，边界见 [公共核心契约](../../../docs/architecture/common-core.md)。公共枚举保持无框架依赖，不重复定义在业务服务内；变更编码时同步核对初始化 SQL、Token 与 Session 兼容性。
 
 - 仓库根目录下的 `capyjara-backend/` 是后端 Maven 父工程目录，顶层 POM 聚合 `authorization-server` 和 `common`；公共模块位于 `common/common-core`、`common/common-web`、`common/common-security`、`common/common-cache`，继承公共聚合父 POM `common/pom.xml`。业务模块按需依赖具体公共模块，前端等非后端工程仍位于仓库根目录。
 - `common-web` 只放跨模块稳定复用的 API 响应结构与错误码契约。Authorization Server 的认证/OAuth 错误映射和其他业务域错误仍由各自模块负责；OAuth2/OIDC 协议端点不使用项目 API 响应包装。

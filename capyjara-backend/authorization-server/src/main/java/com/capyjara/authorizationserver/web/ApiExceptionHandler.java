@@ -1,7 +1,7 @@
 package com.capyjara.authorizationserver.web;
 
 import com.capyjara.common.web.api.ApiResponse;
-import com.capyjara.common.web.api.CommonApiErrorCode;
+import com.capyjara.common.web.api.CommonApiErrorCodeEnum;
 import com.capyjara.authorizationserver.exception.dictionary.DictionaryApiException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
@@ -32,7 +32,7 @@ public class ApiExceptionHandler {
         MissingServletRequestParameterException.class
     })
     public ResponseEntity<ApiResponse<Void>> handleInvalidRequest(Exception exception) {
-        return response(CommonApiErrorCode.INVALID_REQUEST);
+        return response(CommonApiErrorCodeEnum.INVALID_REQUEST);
     }
 
     @ExceptionHandler(DictionaryApiException.class)
@@ -49,10 +49,10 @@ public class ApiExceptionHandler {
         }
 
         logger.error("Unhandled exception while processing API request: {}", request.getRequestURI(), exception);
-        return response(CommonApiErrorCode.INTERNAL_ERROR);
+        return response(CommonApiErrorCodeEnum.INTERNAL_ERROR);
     }
 
-    private static ResponseEntity<ApiResponse<Void>> response(CommonApiErrorCode errorCode) {
-        return ResponseEntity.status(errorCode == CommonApiErrorCode.INTERNAL_ERROR ? 500 : 200).body(ApiResponse.failure(errorCode));
+    private static ResponseEntity<ApiResponse<Void>> response(CommonApiErrorCodeEnum errorCode) {
+        return ResponseEntity.status(errorCode == CommonApiErrorCodeEnum.INTERNAL_ERROR ? 500 : 200).body(ApiResponse.failure(errorCode));
     }
 }

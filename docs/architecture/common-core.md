@@ -1,15 +1,19 @@
 # 后端公共核心契约
 
-common-core 是无框架、无第三方依赖的 Maven 公共模块，承载多个后端模块使用的稳定类型。当前仅包含 UserType 与 EnableStatus，不承载业务 Service、数据库访问、缓存、认证流程或 HTTP 契约，不预建通用工具集合。
+common-core 是无框架、无第三方依赖的 Maven 公共模块，承载多个后端模块使用的稳定类型。当前包含 UserTypeEnum、EnableStatusEnum、YesNoFlagEnum 与 DeleteFlagEnum，不承载业务 Service、数据库访问、缓存、认证流程或 HTTP 契约，不预建通用工具集合。
 
 | 字典编码 | Java 枚举 | 稳定值 |
 |---|---|---|
-| USER_TYPE | com.capyjara.common.core.enums.UserType | WEB、CLIENT |
-| STATUS | com.capyjara.common.core.enums.EnableStatus | ENABLED、DISABLED |
+| USER_TYPE | com.capyjara.common.core.enums.UserTypeEnum | WEB、CLIENT |
+| STATUS | com.capyjara.common.core.enums.EnableStatusEnum | ENABLED、DISABLED |
 
-code() 返回数据库与 JSON 使用的稳定编码；不保存中文标签，展示标签和排序仍由数据库字典维护。UserType 保留已有 subjectPrefix()，确保 OAuth2/OIDC 的 web:id、client:id 主体格式不变。
+YesNoFlagEnum 提供稳定的 YES/NO 标记编码，字典类型和值的 built_in_flag 使用该枚举创建自定义记录、判断内置保护。它是字段标记契约，不新增数据库字典类型。delete_flag 使用 NO/NULL 的软删除约定，不适用该枚举。
 
-Authorization Server 与 common-security 显式依赖 common-core。UserType 替代 AuthorizationServerUserPrincipal 内部原有枚举；Web 用户状态使用 EnableStatus，公共 Web 身份检查使用 UserType。LoginUser.userType 暂保持 String 编码，避免扩张本次模型迁移范围。
+DeleteFlagEnum 单独表达业务表软删除：NOT_DELETED.code() 为字符串 NO，DELETED.code() 为 Java null（入库必须为 SQL NULL，不是字符串 NULL）。字典创建记录使用 NOT_DELETED，替代 Service 内的 ACTIVE_FLAG 常量。软删除还须同步维护 delete_at；MyBatis-Plus 逻辑删除配置和自定义删除 SQL 继续遵守此约定，不能仅调用忽略 null 字段的普通实体更新来完成删除。
+
+code() 返回数据库与 JSON 使用的稳定编码；不保存中文标签，展示标签和排序仍由数据库字典维护。UserTypeEnum 保留已有 subjectPrefix()，确保 OAuth2/OIDC 的 web:id、client:id 主体格式不变。
+
+Authorization Server 与 common-security 显式依赖 common-core。UserTypeEnum 替代 AuthorizationServerUserPrincipal 内部原有枚举；Web 用户状态使用 EnableStatusEnum，公共 Web 身份检查使用 UserTypeEnum。LoginUser.userType 暂保持 String 编码，避免扩张本次模型迁移范围。
 
 仅抽取存在实际跨模块用途、程序逻辑依赖其稳定取值的枚举。自定义字典和业务专属类型留在所属业务；不因为字典内置就全部搬入公共模块。内置编码增加或变更时同步维护初始化 SQL、迁移数据、枚举和使用方，并验证与现有 Session、Token 数据的兼容性。
 

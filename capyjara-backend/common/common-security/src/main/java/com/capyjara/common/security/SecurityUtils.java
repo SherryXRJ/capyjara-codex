@@ -2,7 +2,7 @@ package com.capyjara.common.security;
 
 import java.util.Optional;
 
-import com.capyjara.common.core.enums.UserType;
+import com.capyjara.common.core.enums.UserTypeEnum;
 
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.Authentication;
@@ -36,7 +36,7 @@ public final class SecurityUtils {
     /** Require an authenticated Web administration user. */
     public static LoginUser requireWebLoginUser() {
         LoginUser user = requireLoginUser();
-        if (!UserType.WEB.code().equals(user.userType())) {
+        if (!UserTypeEnum.WEB.code().equals(user.userType())) {
             throw new org.springframework.security.access.AccessDeniedException("User type is not allowed");
         }
         return user;

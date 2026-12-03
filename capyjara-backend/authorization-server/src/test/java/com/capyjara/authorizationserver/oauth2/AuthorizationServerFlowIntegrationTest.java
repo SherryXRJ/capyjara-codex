@@ -1,6 +1,6 @@
 package com.capyjara.authorizationserver.oauth2;
 
-import com.capyjara.common.core.enums.UserType;
+import com.capyjara.common.core.enums.UserTypeEnum;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -580,8 +580,8 @@ class AuthorizationServerFlowIntegrationTest {
         }
 
         @Override
-        public UserType userType() {
-            return UserType.WEB;
+        public UserTypeEnum userType() {
+            return UserTypeEnum.WEB;
         }
 
         @Override

@@ -1,6 +1,6 @@
 package com.capyjara.common.web.api;
 
-public enum CommonApiErrorCode implements ApiErrorCode {
+public enum CommonApiErrorCodeEnum implements ApiErrorCode {
     UNAUTHENTICATED(10002, "请先登录"),
     ACCESS_DENIED(10003, "无权执行此操作"),
     INVALID_REQUEST(10001, "请求参数不合法"),
@@ -9,7 +9,7 @@ public enum CommonApiErrorCode implements ApiErrorCode {
     private final int code;
     private final String message;
 
-    CommonApiErrorCode(int code, String message) {
+    CommonApiErrorCodeEnum(int code, String message) {
         this.code = code;
         this.message = message;
     }

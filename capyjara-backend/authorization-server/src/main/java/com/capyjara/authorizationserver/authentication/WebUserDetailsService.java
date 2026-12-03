@@ -2,7 +2,7 @@ package com.capyjara.authorizationserver.authentication;
 
 import java.util.Locale;
 
-import com.capyjara.common.core.enums.EnableStatus;
+import com.capyjara.common.core.enums.EnableStatusEnum;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.capyjara.authorizationserver.entity.user.SysWebUserEntity;
@@ -38,7 +38,7 @@ public class WebUserDetailsService implements UserDetailsService {
                 .eq(SysWebUserEntity::getDeleteFlag, ACTIVE_RECORD));
 
         if (user == null) {
-            throw new UsernameNotFoundException(AuthenticationApiErrorCode.INVALID_CREDENTIALS.message());
+            throw new UsernameNotFoundException(AuthenticationApiErrorCodeEnum.INVALID_CREDENTIALS.message());
         }
 
         return new WebUserPrincipal(
@@ -47,6 +47,6 @@ public class WebUserDetailsService implements UserDetailsService {
                 user.getPasswordHash(),
                 user.getDisplayName(),
                 user.getEmail(),
-                EnableStatus.ENABLED.code().equals(user.getUserStatus()));
+                EnableStatusEnum.ENABLED.code().equals(user.getUserStatus()));
     }
 }

@@ -2,14 +2,14 @@ package com.capyjara.authorizationserver.exception.dictionary;
 
 public class DictionaryApiException extends RuntimeException {
 
-    private final DictionaryApiErrorCode errorCode;
+    private final DictionaryApiErrorCodeEnum errorCode;
 
-    public DictionaryApiException(DictionaryApiErrorCode errorCode) {
+    public DictionaryApiException(DictionaryApiErrorCodeEnum errorCode) {
         super(errorCode.message());
         this.errorCode = errorCode;
     }
 
-    public DictionaryApiErrorCode getErrorCode() {
+    public DictionaryApiErrorCodeEnum getErrorCode() {
         return errorCode;
     }
 }

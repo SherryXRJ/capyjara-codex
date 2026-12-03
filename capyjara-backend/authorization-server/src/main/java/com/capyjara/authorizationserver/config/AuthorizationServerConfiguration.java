@@ -19,7 +19,7 @@ import com.capyjara.authorizationserver.oauth2.AuthorizationServerTokenCustomize
 import com.capyjara.authorizationserver.oauth2.AuthorizationServerUserPrincipal;
 import com.capyjara.common.web.api.ApiResponse;
 import com.capyjara.common.security.CommonSecurityConfiguration;
-import com.capyjara.common.web.api.CommonApiErrorCode;
+import com.capyjara.common.web.api.CommonApiErrorCodeEnum;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.JWKSource;
@@ -124,13 +124,13 @@ public class AuthorizationServerConfiguration {
                             response.setStatus(401);
                             response.setContentType("application/json");
                             objectMapper.writeValue(response.getOutputStream(), ApiResponse.failure(
-                                    CommonApiErrorCode.UNAUTHENTICATED));
+                                    CommonApiErrorCodeEnum.UNAUTHENTICATED));
                         }, apiMatcher)
                         .defaultAccessDeniedHandlerFor((request, response, exception) -> {
                             response.setStatus(403);
                             response.setContentType("application/json");
                             objectMapper.writeValue(response.getOutputStream(), ApiResponse.failure(
-                                    CommonApiErrorCode.ACCESS_DENIED));
+                                    CommonApiErrorCodeEnum.ACCESS_DENIED));
                         }, apiMatcher))
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/logout")
