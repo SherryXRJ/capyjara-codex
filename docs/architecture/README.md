@@ -4,6 +4,8 @@
 
 ## 文档
 
+- [公共安全设计](common-security.md)：LoginUser、当前用户获取和身份适配边界。
+
 - [整体架构总览](overview.md)：系统目标、服务边界、部署入口和第一阶段浏览器登录闭环。
 - [后端公共 Web 契约设计](common-web.md)：跨后端模块复用的 JSON 响应结构、错误码契约和职责边界。
 - [后端公共缓存设计](cache.md)：JetCache + Redis 统一业务缓存、精简 common-cache 职责及接入约定。

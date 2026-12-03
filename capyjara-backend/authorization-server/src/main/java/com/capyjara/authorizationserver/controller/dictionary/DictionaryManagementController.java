@@ -47,33 +47,33 @@ public class DictionaryManagementController {
     }
 
     @GetMapping("/{dictTypeId}")
-    public ApiResponse<DictionaryTypeResponse> getType(@PathVariable int dictTypeId) {
+    public ApiResponse<DictionaryTypeResponse> getType(@PathVariable("dictTypeId") int dictTypeId) {
         return ApiResponse.success(dictionaryManagementService.getType(dictTypeId));
     }
 
     @PutMapping("/{dictTypeId}")
     public ApiResponse<DictionaryTypeResponse> updateType(
-            @PathVariable int dictTypeId,
+            @PathVariable("dictTypeId") int dictTypeId,
             @Valid @RequestBody UpdateDictionaryTypeRequest request) {
         return ApiResponse.success(dictionaryManagementService.updateType(dictTypeId, request));
     }
 
     @DeleteMapping("/{dictTypeId}")
-    public ApiResponse<Void> deleteType(@PathVariable int dictTypeId) {
+    public ApiResponse<Void> deleteType(@PathVariable("dictTypeId") int dictTypeId) {
         dictionaryManagementService.deleteType(dictTypeId);
         return ApiResponse.success(null);
     }
 
     @GetMapping("/{dictTypeId}/values")
     public ApiResponse<PageResult<DictionaryValueResponse>> listValues(
-            @PathVariable int dictTypeId,
+            @PathVariable("dictTypeId") int dictTypeId,
             @Valid @ModelAttribute DictionaryValueQuery query) {
         return ApiResponse.success(dictionaryManagementService.listValues(dictTypeId, query));
     }
 
     @PostMapping("/{dictTypeId}/values")
     public ResponseEntity<ApiResponse<DictionaryValueResponse>> createValue(
-            @PathVariable int dictTypeId,
+            @PathVariable("dictTypeId") int dictTypeId,
             @Valid @RequestBody CreateDictionaryValueRequest request) {
         return ResponseEntity.ok()
                 .body(ApiResponse.success(dictionaryManagementService.createValue(dictTypeId, request)));
@@ -81,14 +81,14 @@ public class DictionaryManagementController {
 
     @GetMapping("/{dictTypeId}/values/{dictValueId}")
     public ApiResponse<DictionaryValueResponse> getValue(
-            @PathVariable int dictTypeId, @PathVariable int dictValueId) {
+            @PathVariable("dictTypeId") int dictTypeId, @PathVariable("dictValueId") int dictValueId) {
         return ApiResponse.success(dictionaryManagementService.getValue(dictTypeId, dictValueId));
     }
 
     @PutMapping("/{dictTypeId}/values/{dictValueId}")
     public ApiResponse<DictionaryValueResponse> updateValue(
-            @PathVariable int dictTypeId,
-            @PathVariable int dictValueId,
+            @PathVariable("dictTypeId") int dictTypeId,
+            @PathVariable("dictValueId") int dictValueId,
             @Valid @RequestBody UpdateDictionaryValueRequest request) {
         return ApiResponse.success(
                 dictionaryManagementService.updateValue(dictTypeId, dictValueId, request));
@@ -96,7 +96,7 @@ public class DictionaryManagementController {
 
     @DeleteMapping("/{dictTypeId}/values/{dictValueId}")
     public ApiResponse<Void> deleteValue(
-            @PathVariable int dictTypeId, @PathVariable int dictValueId) {
+            @PathVariable("dictTypeId") int dictTypeId, @PathVariable("dictValueId") int dictValueId) {
         dictionaryManagementService.deleteValue(dictTypeId, dictValueId);
         return ApiResponse.success(null);
     }

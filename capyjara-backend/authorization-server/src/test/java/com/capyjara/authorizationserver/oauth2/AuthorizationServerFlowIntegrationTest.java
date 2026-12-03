@@ -486,6 +486,21 @@ class AuthorizationServerFlowIntegrationTest {
         return parameters;
     }
 
+    @Test
+    void currentUserRequiresLoginAndMapsSessionPrincipal() throws Exception {
+        mockMvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
+        var principal = new com.capyjara.authorizationserver.authentication.WebUserPrincipal(
+                testUser.userId(), testUser.getUsername(), null, testUser.displayName(), testUser.email(), true);
+        mockMvc.perform(get("/api/auth/me").with(
+                org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(principal)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.userId").value(testUser.userId()))
+                .andExpect(jsonPath("$.data.userType").value("WEB"))
+                .andExpect(jsonPath("$.data.account").value(testUser.getUsername()))
+                .andExpect(jsonPath("$.data.permissions").isEmpty())
+                .andExpect(jsonPath("$.data.password").doesNotExist());
+    }
+
     private MockHttpSession authenticateTestUser() throws Exception {
         MockHttpSession session = new MockHttpSession();
         MvcResult result = mockMvc.perform(post("/api/auth/login")

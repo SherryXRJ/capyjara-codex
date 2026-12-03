@@ -18,6 +18,7 @@ import com.capyjara.authorizationserver.authentication.JsonLoginAuthenticationFi
 import com.capyjara.authorizationserver.oauth2.AuthorizationServerTokenCustomizer;
 import com.capyjara.authorizationserver.oauth2.AuthorizationServerUserPrincipal;
 import com.capyjara.common.web.api.ApiResponse;
+import com.capyjara.common.security.CommonSecurityConfiguration;
 import com.capyjara.common.web.api.CommonApiErrorCode;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
@@ -27,6 +28,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.oauth2.server.authorization.OAuth2AuthorizationServerConfigurer;
@@ -51,6 +53,7 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import tools.jackson.databind.ObjectMapper;
 
 @Configuration
+@Import(CommonSecurityConfiguration.class)
 public class AuthorizationServerConfiguration {
 
     @Bean
@@ -114,7 +117,7 @@ public class AuthorizationServerConfiguration {
         http.authenticationProvider(authenticationProvider)
                 .csrf(csrf -> csrf.spa())
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/api/admin/**", "/api/dictionaries").authenticated()
+                        .requestMatchers("/api/admin/**", "/api/dictionaries", "/api/auth/me").authenticated()
                         .anyRequest().permitAll())
                 .exceptionHandling(exceptions -> exceptions
                         .defaultAuthenticationEntryPointFor((request, response, exception) -> {

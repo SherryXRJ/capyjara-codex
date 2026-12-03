@@ -1,6 +1,8 @@
 
 # 认证与授权流程设计
 
+当前用户公共模型、注解与 Provider 接入方式以 [公共安全设计](common-security.md) 为准。Authorization Server 复用现有 Session principal；角色授权功能落地前不增加字典方法权限注解。
+
 > 状态：设计中。本文记录已讨论确认的认证流程和 Security 异常响应边界。后续认证设计在本文继续；OAuth2/OIDC 协议授权见[OAuth2 / OIDC 授权服务设计](oauth2-authorization.md)，角色、菜单、操作的数据模型见[角色与权限设计](role-permission.md)。
 
 ## 1. 范围

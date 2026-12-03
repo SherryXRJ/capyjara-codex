@@ -210,3 +210,11 @@ common-cache 已创建，authorization-server 已接入。公共职责以 [公�
 - [官方兼容说明](https://github.com/alibaba/jetcache/blob/master/docs/CN/Compatibility.md)
 - [方法缓存与注解](https://github.com/alibaba/jetcache/blob/master/docs/CN/MethodCache.md)
 - [配置与序列化规则](https://github.com/alibaba/jetcache/blob/master/docs/CN/Config.md)
+
+## 11. Postman 联调入口
+
+[字典 Collection 文件](../postman/capyjara-dictionary.postman_collection.json) 包含类型管理、值管理和批量选项查询共 11 个请求。导入会创建独立的 `Capyjara - 字典接口` Collection，可将其“字典管理”目录移动到现有 Capyjara 集合；不会自动合并原集合。
+
+当前管理接口使用 Session，须先通过现有登录请求建立同域 Cookie。写操作还须携带有效 CSRF Header；认证机制及响应边界见 [认证专题](authentication.md)。文件中的 dictionaryBaseUrl、dictionaryTypeId、dictionaryValueId、dictionaryCsrfToken 为联调变量，填写方式见 Collection 描述。导出文件不保存真实凭据或 Cookie。
+
+修改接口后同步更新该文件，尤其核对路径、分页筛选、请求体及认证方式。分页转换、异常转换等内部重构不改变接口契约；行锁、软删除、引用保护与提交后缓存失效仍按本专题执行。

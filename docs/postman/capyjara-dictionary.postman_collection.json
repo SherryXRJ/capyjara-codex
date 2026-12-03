@@ -1,0 +1,505 @@
+{
+  "info": {
+    "name": "Capyjara - 字典接口",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "依据当前 Java Controller/DTO 生成。已观察到现有 Capyjara Collection、authorization 目录和 capyjara 环境；未读取或导出环境的敏感值。\n\n导入后形成独立 Collection，其中含“字典管理”目录；可用 Postman 的 Move 将目录移动到现有 Capyjara Collection，不会自动合并或覆盖原集合。\n\n使用前：1. 启动服务；2. 使用已有 authorization 请求登录，同域 Cookie Jar 保留 SESSION；3. 登录成功后重新调用 CSRF 接口，把 XSRF-TOKEN Cookie 原始值填入 dictionaryCsrfToken；4. 新增类型和值后分别填写 dictionaryTypeId、dictionaryValueId。\n\ndictionaryBaseUrl 默认 http://localhost:9000，必须与登录请求使用同一主机名，勿混用 localhost 与127.0.0.1。选中的 capyjara 环境可覆盖同名变量。\n\n本文件不含真实密码、Cookie 或 Token，不含自动执行脚本。推荐手动执行顺序：02→03→07→08→06→11（codes=DEMO_COLOR）→09→04→10→05。内置字典仅用于查询。"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "variable": [
+    {
+      "key": "dictionaryBaseUrl",
+      "value": "http://localhost:9000",
+      "type": "string"
+    },
+    {
+      "key": "dictionaryTypeId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "dictionaryValueId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "dictionaryCsrfToken",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "字典管理",
+      "description": "当前使用登录 Session，Postman Cookie Jar 自动发送同域 SESSION；无需 Bearer Token。业务成功须同时检查 HTTP 200 和 JSON code=200，预期业务拒绝也可能返回 HTTP 200。",
+      "item": [
+        {
+          "name": "01 字典类型分页查询",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{dictionaryBaseUrl}}/api/admin/dictionaries?page=1&size=20",
+              "host": [
+                "{{dictionaryBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "dictionaries"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "页码 >=1，默认1",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "description": "每页1~100，默认20",
+                  "disabled": false
+                },
+                {
+                  "key": "dictCode",
+                  "value": "DEMO_COLOR",
+                  "description": "编码筛选，最长64",
+                  "disabled": true
+                },
+                {
+                  "key": "dictName",
+                  "value": "演示颜色",
+                  "description": "名称筛选，最长100",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "按 dictCode、dictName 模糊查询；响应 data 为分页对象。\n\n当前使用登录 Session，Postman Cookie Jar 自动发送同域 SESSION；无需 Bearer Token。业务成功须同时检查 HTTP 200 和 JSON code=200，预期业务拒绝也可能返回 HTTP 200。"
+          },
+          "response": []
+        },
+        {
+          "name": "02 新增字典类型",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{dictionaryCsrfToken}}",
+                "description": "当前 SPA CSRF 配置：填写同域 XSRF-TOKEN Cookie 原始值；登录后重新获取 CSRF，避免使用登录前旧值。"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{dictionaryBaseUrl}}/api/admin/dictionaries",
+              "host": [
+                "{{dictionaryBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "dictionaries"
+              ]
+            },
+            "description": "新增自定义类型。成功后把 data.id 填入 dictionaryTypeId。编码以字母开头，使用大写字母、数字和下划线，最长64；名称最长100，描述可空且最长500。\n\n当前使用登录 Session，Postman Cookie Jar 自动发送同域 SESSION；无需 Bearer Token。业务成功须同时检查 HTTP 200 和 JSON code=200，预期业务拒绝也可能返回 HTTP 200。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dictCode\": \"DEMO_COLOR\",\n  \"dictName\": \"演示颜色\",\n  \"description\": \"Postman 联调自定义字典\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03 字典类型详情",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{dictionaryBaseUrl}}/api/admin/dictionaries/{{dictionaryTypeId}}",
+              "host": [
+                "{{dictionaryBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "dictionaries",
+                "{{dictionaryTypeId}}"
+              ]
+            },
+            "description": "dictionaryTypeId 为类型 ID；先填写变量。\n\n当前使用登录 Session，Postman Cookie Jar 自动发送同域 SESSION；无需 Bearer Token。业务成功须同时检查 HTTP 200 和 JSON code=200，预期业务拒绝也可能返回 HTTP 200。"
+          },
+          "response": []
+        },
+        {
+          "name": "04 修改字典类型",
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{dictionaryCsrfToken}}",
+                "description": "当前 SPA CSRF 配置：填写同域 XSRF-TOKEN Cookie 原始值；登录后重新获取 CSRF，避免使用登录前旧值。"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{dictionaryBaseUrl}}/api/admin/dictionaries/{{dictionaryTypeId}}",
+              "host": [
+                "{{dictionaryBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "dictionaries",
+                "{{dictionaryTypeId}}"
+              ]
+            },
+            "description": "完整提交编码、名称和描述。内置类型不可修改；编码变化会清除旧、新编码缓存。\n\n当前使用登录 Session，Postman Cookie Jar 自动发送同域 SESSION；无需 Bearer Token。业务成功须同时检查 HTTP 200 和 JSON code=200，预期业务拒绝也可能返回 HTTP 200。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dictCode\": \"DEMO_COLOR\",\n  \"dictName\": \"演示颜色（已修改）\",\n  \"description\": \"Postman 联调更新\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "05 删除字典类型",
+          "request": {
+            "method": "DELETE",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{dictionaryCsrfToken}}",
+                "description": "当前 SPA CSRF 配置：填写同域 XSRF-TOKEN Cookie 原始值；登录后重新获取 CSRF，避免使用登录前旧值。"
+              }
+            ],
+            "url": {
+              "raw": "{{dictionaryBaseUrl}}/api/admin/dictionaries/{{dictionaryTypeId}}",
+              "host": [
+                "{{dictionaryBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "dictionaries",
+                "{{dictionaryTypeId}}"
+              ]
+            },
+            "description": "软删除自定义类型；须先删除其有效字典值。内置类型不可删除。\n\n当前使用登录 Session，Postman Cookie Jar 自动发送同域 SESSION；无需 Bearer Token。业务成功须同时检查 HTTP 200 和 JSON code=200，预期业务拒绝也可能返回 HTTP 200。"
+          },
+          "response": []
+        },
+        {
+          "name": "06 字典值分页查询",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{dictionaryBaseUrl}}/api/admin/dictionaries/{{dictionaryTypeId}}/values?page=1&size=20",
+              "host": [
+                "{{dictionaryBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "dictionaries",
+                "{{dictionaryTypeId}}",
+                "values"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "页码 >=1，默认1",
+                  "disabled": false
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "description": "每页1~100，默认20",
+                  "disabled": false
+                },
+                {
+                  "key": "dictValue",
+                  "value": "RED",
+                  "description": "值编码筛选，最长64",
+                  "disabled": true
+                },
+                {
+                  "key": "dictLabel",
+                  "value": "红色",
+                  "description": "标签筛选，最长100",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "查询指定类型的有效值；按 sortOrder、id 排序。\n\n当前使用登录 Session，Postman Cookie Jar 自动发送同域 SESSION；无需 Bearer Token。业务成功须同时检查 HTTP 200 和 JSON code=200，预期业务拒绝也可能返回 HTTP 200。"
+          },
+          "response": []
+        },
+        {
+          "name": "07 新增字典值",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{dictionaryCsrfToken}}",
+                "description": "当前 SPA CSRF 配置：填写同域 XSRF-TOKEN Cookie 原始值；登录后重新获取 CSRF，避免使用登录前旧值。"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{dictionaryBaseUrl}}/api/admin/dictionaries/{{dictionaryTypeId}}/values",
+              "host": [
+                "{{dictionaryBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "dictionaries",
+                "{{dictionaryTypeId}}",
+                "values"
+              ]
+            },
+            "description": "成功后将 data.id 填入 dictionaryValueId。值编码最长64，标签最长100，sortOrder 必填且 >=0。\n\n当前使用登录 Session，Postman Cookie Jar 自动发送同域 SESSION；无需 Bearer Token。业务成功须同时检查 HTTP 200 和 JSON code=200，预期业务拒绝也可能返回 HTTP 200。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dictValue\": \"RED\",\n  \"dictLabel\": \"红色\",\n  \"sortOrder\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "08 字典值详情",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{dictionaryBaseUrl}}/api/admin/dictionaries/{{dictionaryTypeId}}/values/{{dictionaryValueId}}",
+              "host": [
+                "{{dictionaryBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "dictionaries",
+                "{{dictionaryTypeId}}",
+                "values",
+                "{{dictionaryValueId}}"
+              ]
+            },
+            "description": "需同时填写类型 ID 与值 ID，二者必须对应。\n\n当前使用登录 Session，Postman Cookie Jar 自动发送同域 SESSION；无需 Bearer Token。业务成功须同时检查 HTTP 200 和 JSON code=200，预期业务拒绝也可能返回 HTTP 200。"
+          },
+          "response": []
+        },
+        {
+          "name": "09 修改字典值",
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{dictionaryCsrfToken}}",
+                "description": "当前 SPA CSRF 配置：填写同域 XSRF-TOKEN Cookie 原始值；登录后重新获取 CSRF，避免使用登录前旧值。"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{dictionaryBaseUrl}}/api/admin/dictionaries/{{dictionaryTypeId}}/values/{{dictionaryValueId}}",
+              "host": [
+                "{{dictionaryBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "dictionaries",
+                "{{dictionaryTypeId}}",
+                "values",
+                "{{dictionaryValueId}}"
+              ]
+            },
+            "description": "完整提交值编码、标签及排序。内置值不可修改；业务引用检查仍适用。\n\n当前使用登录 Session，Postman Cookie Jar 自动发送同域 SESSION；无需 Bearer Token。业务成功须同时检查 HTTP 200 和 JSON code=200，预期业务拒绝也可能返回 HTTP 200。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dictValue\": \"RED\",\n  \"dictLabel\": \"红色（已修改）\",\n  \"sortOrder\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "10 删除字典值",
+          "request": {
+            "method": "DELETE",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{dictionaryCsrfToken}}",
+                "description": "当前 SPA CSRF 配置：填写同域 XSRF-TOKEN Cookie 原始值；登录后重新获取 CSRF，避免使用登录前旧值。"
+              }
+            ],
+            "url": {
+              "raw": "{{dictionaryBaseUrl}}/api/admin/dictionaries/{{dictionaryTypeId}}/values/{{dictionaryValueId}}",
+              "host": [
+                "{{dictionaryBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "dictionaries",
+                "{{dictionaryTypeId}}",
+                "values",
+                "{{dictionaryValueId}}"
+              ]
+            },
+            "description": "软删除自定义值；内置值或被业务引用的值不可删除。成功提交后清除所属类型选项缓存。\n\n当前使用登录 Session，Postman Cookie Jar 自动发送同域 SESSION；无需 Bearer Token。业务成功须同时检查 HTTP 200 和 JSON code=200，预期业务拒绝也可能返回 HTTP 200。"
+          },
+          "response": []
+        },
+        {
+          "name": "11 批量查询字典选项",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{dictionaryBaseUrl}}/api/dictionaries?codes=STATUS,USER_TYPE",
+              "host": [
+                "{{dictionaryBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dictionaries"
+              ],
+              "query": [
+                {
+                  "key": "codes",
+                  "value": "STATUS,USER_TYPE",
+                  "description": "逗号分隔的大写类型编码，可改为 DEMO_COLOR",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": "已登录用户可调用，按编码返回轻量选项。一次最多50项，重复合并；任一类型缺失整体报错；有效类型无值返回空数组。响应 Cache-Control: no-store。\n\n当前使用登录 Session，Postman Cookie Jar 自动发送同域 SESSION；无需 Bearer Token。业务成功须同时检查 HTTP 200 和 JSON code=200，预期业务拒绝也可能返回 HTTP 200。"
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

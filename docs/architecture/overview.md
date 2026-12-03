@@ -44,6 +44,7 @@ capyjara-codex/
 ├── capyjara-backend/                # 后端 Maven 父工程目录
 │   ├── pom.xml                      # 聚合、依赖与构建插件管理
 │   ├── common-web/                  # 后端 API 公共响应与错误码契约
+│   ├── common-security/             # 当前用户模型与 MVC/SecurityContext 获取
 │   ├── common-cache/                # JetCache 公共集成与提交后失效
 │   ├── authorization-server/        # OAuth2/OIDC 授权与身份管理
 │   ├── gateway-bff/                 # Gateway + BFF，WebFlux
@@ -107,3 +108,5 @@ Authorization Server 的 OAuth2/OIDC 客户端、Scope、Token 和授权状态�
 - **运维与审计**：容器部署方式、密钥/配置管理、认证与管理操作审计、日志监控和健康检查范围。待核心认证流程和接口边界确定后再讨论。
 
 具体部署域名与 BFF 回调 URI 在环境及客户端配置阶段确定；细粒度协议配置、Session 属性、Token Claims/期限和 OAuth2 授权状态见对应专题文档，权限查询契约与模块实现步骤后续逐项讨论，不在总览里提前固化。
+
+当前用户公共模型、Session 接入与后续 JWT 适配边界见 [公共安全设计](common-security.md)。

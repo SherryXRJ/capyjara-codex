@@ -1,17 +1,14 @@
 package com.capyjara.authorizationserver.service.dictionary;
 
 import java.time.LocalDateTime;
-
-import com.capyjara.common.cache.CacheInvalidator;
-import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.capyjara.authorizationserver.authentication.WebUserPrincipal;
 import com.capyjara.authorizationserver.exception.dictionary.DictionaryApiErrorCode;
 import com.capyjara.authorizationserver.exception.dictionary.DictionaryApiException;
 import com.capyjara.authorizationserver.dto.dictionary.DictionaryRequests.CreateDictionaryTypeRequest;
@@ -26,11 +23,10 @@ import com.capyjara.authorizationserver.entity.dictionary.SysDictTypeEntity;
 import com.capyjara.authorizationserver.entity.dictionary.SysDictValueEntity;
 import com.capyjara.authorizationserver.mapper.dictionary.SysDictTypeMapper;
 import com.capyjara.authorizationserver.mapper.dictionary.SysDictValueMapper;
+import com.capyjara.common.cache.CacheInvalidator;
+import com.capyjara.common.security.SecurityUtils;
 import com.capyjara.common.web.api.page.PageResult;
 import org.springframework.dao.DuplicateKeyException;
-import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -40,6 +36,7 @@ public class DictionaryManagementService {
 
     private static final String ACTIVE_FLAG = "NO";
     private static final String BUILT_IN_FLAG = "YES";
+    private static final int MAX_CODE_LENGTH = 64;
     private static final Pattern DICTIONARY_CODE_PATTERN = Pattern.compile("[A-Z][A-Z0-9_]*");
 
     private final SysDictTypeMapper dictTypeMapper;
@@ -61,7 +58,7 @@ public class DictionaryManagementService {
     public PageResult<DictionaryTypeResponse> listTypes(DictionaryTypeQuery query) {
         LambdaQueryWrapper<SysDictTypeEntity> queryWrapper = new LambdaQueryWrapper<>();
         if (StringUtils.hasText(query.getDictCode())) {
-            queryWrapper.like(SysDictTypeEntity::getDictCode, normalizeCode(query.getDictCode(), 64));
+            queryWrapper.like(SysDictTypeEntity::getDictCode, normalizeCode(query.getDictCode()));
         }
         if (StringUtils.hasText(query.getDictName())) {
             queryWrapper.like(SysDictTypeEntity::getDictName, query.getDictName().trim());
@@ -70,11 +67,7 @@ public class DictionaryManagementService {
 
         IPage<SysDictTypeEntity> result = dictTypeMapper.selectPage(
                 new Page<>(query.getPage(), query.getSize()), queryWrapper);
-        List<DictionaryTypeResponse> records = result.getRecords().stream()
-                .map(DictionaryTypeResponse::from)
-                .toList();
-        return PageResult.of(
-                result.getCurrent(), Math.toIntExact(result.getSize()), result.getTotal(), records);
+        return toPageResult(result, DictionaryTypeResponse::from);
     }
 
     public DictionaryTypeResponse getType(int dictTypeId) {
@@ -83,11 +76,11 @@ public class DictionaryManagementService {
 
     @Transactional
     public DictionaryTypeResponse createType(CreateDictionaryTypeRequest request) {
-        String dictCode = normalizeCode(request.dictCode(), 64);
+        String dictCode = normalizeCode(request.dictCode());
         ensureTypeCodeAvailable(dictCode, null);
 
         LocalDateTime now = LocalDateTime.now();
-        int actorId = currentActorId();
+        int actorId = SecurityUtils.requireWebLoginUser().userId();
         SysDictTypeEntity entity = new SysDictTypeEntity();
         entity.setDictCode(dictCode);
         entity.setDictName(request.dictName().trim());
@@ -99,11 +92,8 @@ public class DictionaryManagementService {
         entity.setUpdateAt(now);
         entity.setDeleteFlag(ACTIVE_FLAG);
 
-        try {
-            dictTypeMapper.insert(entity);
-        } catch (DuplicateKeyException exception) {
-            throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_TYPE_CODE_EXISTS);
-        }
+        executeUniqueWrite(() -> dictTypeMapper.insert(entity),
+                DictionaryApiErrorCode.DICTIONARY_TYPE_CODE_EXISTS);
         cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, dictCode);
         return DictionaryTypeResponse.from(entity);
     }
@@ -113,25 +103,25 @@ public class DictionaryManagementService {
         SysDictTypeEntity current = requireActiveTypeForUpdate(dictTypeId);
         ensureMutable(current.getBuiltInFlag());
 
-        String dictCode = normalizeCode(request.dictCode(), 64);
+        String dictCode = normalizeCode(request.dictCode());
         ensureTypeCodeAvailable(dictCode, dictTypeId);
-        int actorId = currentActorId();
+        int actorId = SecurityUtils.requireWebLoginUser().userId();
 
-        try {
-            dictTypeMapper.update(
-                    null,
-                    new LambdaUpdateWrapper<SysDictTypeEntity>()
-                            .eq(SysDictTypeEntity::getId, dictTypeId)
-                            .set(SysDictTypeEntity::getDictCode, dictCode)
-                            .set(SysDictTypeEntity::getDictName, request.dictName().trim())
-                            .set(SysDictTypeEntity::getDescription, normalizeOptionalText(request.description()))
-                            .set(SysDictTypeEntity::getUpdateBy, actorId)
-                            .set(SysDictTypeEntity::getUpdateAt, LocalDateTime.now()));
-        } catch (DuplicateKeyException exception) {
-            throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_TYPE_CODE_EXISTS);
-        }
+        executeUniqueWrite(() -> dictTypeMapper.update(
+                null,
+                new LambdaUpdateWrapper<SysDictTypeEntity>()
+                        .eq(SysDictTypeEntity::getId, dictTypeId)
+                        .set(SysDictTypeEntity::getDictCode, dictCode)
+                        .set(SysDictTypeEntity::getDictName, request.dictName().trim())
+                        .set(SysDictTypeEntity::getDescription, normalizeOptionalText(request.description()))
+                        .set(SysDictTypeEntity::getUpdateBy, actorId)
+                        .set(SysDictTypeEntity::getUpdateAt, LocalDateTime.now())),
+                DictionaryApiErrorCode.DICTIONARY_TYPE_CODE_EXISTS);
         cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, current.getDictCode(), dictCode);
-        return getType(dictTypeId);
+        current.setDictCode(dictCode);
+        current.setDictName(request.dictName().trim());
+        current.setDescription(normalizeOptionalText(request.description()));
+        return DictionaryTypeResponse.from(current);
     }
 
     @Transactional
@@ -141,10 +131,10 @@ public class DictionaryManagementService {
 
         Long activeValues = dictValueMapper.selectCount(new LambdaQueryWrapper<SysDictValueEntity>()
                 .eq(SysDictValueEntity::getDictTypeId, dictTypeId));
-        if (activeValues != null && activeValues > 0) {
+        if (activeValues > 0) {
             throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_TYPE_HAS_VALUES);
         }
-        dictTypeMapper.softDeleteById(dictTypeId, currentActorId());
+        dictTypeMapper.softDeleteById(dictTypeId, SecurityUtils.requireWebLoginUser().userId());
         cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, current.getDictCode());
     }
 
@@ -154,7 +144,7 @@ public class DictionaryManagementService {
         LambdaQueryWrapper<SysDictValueEntity> queryWrapper = new LambdaQueryWrapper<SysDictValueEntity>()
                 .eq(SysDictValueEntity::getDictTypeId, dictTypeId);
         if (StringUtils.hasText(query.getDictValue())) {
-            queryWrapper.like(SysDictValueEntity::getDictValue, normalizeCode(query.getDictValue(), 64));
+            queryWrapper.like(SysDictValueEntity::getDictValue, normalizeCode(query.getDictValue()));
         }
         if (StringUtils.hasText(query.getDictLabel())) {
             queryWrapper.like(SysDictValueEntity::getDictLabel, query.getDictLabel().trim());
@@ -163,11 +153,7 @@ public class DictionaryManagementService {
 
         IPage<SysDictValueEntity> result = dictValueMapper.selectPage(
                 new Page<>(query.getPage(), query.getSize()), queryWrapper);
-        List<DictionaryValueResponse> records = result.getRecords().stream()
-                .map(DictionaryValueResponse::from)
-                .toList();
-        return PageResult.of(
-                result.getCurrent(), Math.toIntExact(result.getSize()), result.getTotal(), records);
+        return toPageResult(result, DictionaryValueResponse::from);
     }
 
     public DictionaryValueResponse getValue(int dictTypeId, int dictValueId) {
@@ -178,11 +164,11 @@ public class DictionaryManagementService {
     @Transactional
     public DictionaryValueResponse createValue(int dictTypeId, CreateDictionaryValueRequest request) {
         SysDictTypeEntity type = requireActiveTypeForUpdate(dictTypeId);
-        String dictValue = normalizeCode(request.dictValue(), 64);
+        String dictValue = normalizeCode(request.dictValue());
         ensureValueCodeAvailable(dictTypeId, dictValue, null);
 
         LocalDateTime now = LocalDateTime.now();
-        int actorId = currentActorId();
+        int actorId = SecurityUtils.requireWebLoginUser().userId();
         SysDictValueEntity entity = new SysDictValueEntity();
         entity.setDictTypeId(dictTypeId);
         entity.setDictValue(dictValue);
@@ -195,11 +181,8 @@ public class DictionaryManagementService {
         entity.setUpdateAt(now);
         entity.setDeleteFlag(ACTIVE_FLAG);
 
-        try {
-            dictValueMapper.insert(entity);
-        } catch (DuplicateKeyException exception) {
-            throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_VALUE_EXISTS);
-        }
+        executeUniqueWrite(() -> dictValueMapper.insert(entity),
+                DictionaryApiErrorCode.DICTIONARY_VALUE_EXISTS);
         cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, type.getDictCode());
         return DictionaryValueResponse.from(entity);
     }
@@ -211,29 +194,29 @@ public class DictionaryManagementService {
         SysDictValueEntity current = requireActiveValueForUpdate(dictTypeId, dictValueId);
         ensureMutable(current.getBuiltInFlag());
 
-        String dictValue = normalizeCode(request.dictValue(), 64);
+        String dictValue = normalizeCode(request.dictValue());
         if (!dictValue.equals(current.getDictValue())
-                && valueReferenceChecker.isReferenced(getType(dictTypeId).dictCode(), current.getDictValue())) {
+                && valueReferenceChecker.isReferenced(type.getDictCode(), current.getDictValue())) {
             throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_VALUE_IN_USE);
         }
         ensureValueCodeAvailable(dictTypeId, dictValue, dictValueId);
 
-        try {
-            dictValueMapper.update(
-                    null,
-                    new LambdaUpdateWrapper<SysDictValueEntity>()
-                            .eq(SysDictValueEntity::getId, dictValueId)
-                            .eq(SysDictValueEntity::getDictTypeId, dictTypeId)
-                            .set(SysDictValueEntity::getDictValue, dictValue)
-                            .set(SysDictValueEntity::getDictLabel, request.dictLabel().trim())
-                            .set(SysDictValueEntity::getSortOrder, request.sortOrder())
-                            .set(SysDictValueEntity::getUpdateBy, currentActorId())
-                            .set(SysDictValueEntity::getUpdateAt, LocalDateTime.now()));
-        } catch (DuplicateKeyException exception) {
-            throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_VALUE_EXISTS);
-        }
+        executeUniqueWrite(() -> dictValueMapper.update(
+                null,
+                new LambdaUpdateWrapper<SysDictValueEntity>()
+                        .eq(SysDictValueEntity::getId, dictValueId)
+                        .eq(SysDictValueEntity::getDictTypeId, dictTypeId)
+                        .set(SysDictValueEntity::getDictValue, dictValue)
+                        .set(SysDictValueEntity::getDictLabel, request.dictLabel().trim())
+                        .set(SysDictValueEntity::getSortOrder, request.sortOrder())
+                        .set(SysDictValueEntity::getUpdateBy, SecurityUtils.requireWebLoginUser().userId())
+                        .set(SysDictValueEntity::getUpdateAt, LocalDateTime.now())),
+                DictionaryApiErrorCode.DICTIONARY_VALUE_EXISTS);
         cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, type.getDictCode());
-        return getValue(dictTypeId, dictValueId);
+        current.setDictValue(dictValue);
+        current.setDictLabel(request.dictLabel().trim());
+        current.setSortOrder(request.sortOrder());
+        return DictionaryValueResponse.from(current);
     }
 
     @Transactional
@@ -244,7 +227,7 @@ public class DictionaryManagementService {
         if (valueReferenceChecker.isReferenced(type.getDictCode(), value.getDictValue())) {
             throw new DictionaryApiException(DictionaryApiErrorCode.DICTIONARY_VALUE_IN_USE);
         }
-        dictValueMapper.softDeleteById(dictValueId, dictTypeId, currentActorId());
+        dictValueMapper.softDeleteById(dictValueId, dictTypeId, SecurityUtils.requireWebLoginUser().userId());
         cacheInvalidator.evictAfterCommit(DictionaryCacheService.CACHE_NAME, type.getDictCode());
     }
 
@@ -311,9 +294,22 @@ public class DictionaryManagementService {
         }
     }
 
-    private String normalizeCode(String value, int maxLength) {
+    private static <T, R> PageResult<R> toPageResult(IPage<T> page, Function<T, R> converter) {
+        return PageResult.of(page.getCurrent(), Math.toIntExact(page.getSize()), page.getTotal(),
+                page.getRecords().stream().map(converter).toList());
+    }
+
+    private static void executeUniqueWrite(Runnable write, DictionaryApiErrorCode duplicateCode) {
+        try {
+            write.run();
+        } catch (DuplicateKeyException exception) {
+            throw new DictionaryApiException(duplicateCode);
+        }
+    }
+
+    private String normalizeCode(String value) {
         String normalized = value.trim().toUpperCase(Locale.ROOT);
-        if (normalized.length() > maxLength || !DICTIONARY_CODE_PATTERN.matcher(normalized).matches()) {
+        if (normalized.length() > MAX_CODE_LENGTH || !DICTIONARY_CODE_PATTERN.matcher(normalized).matches()) {
             throw new DictionaryApiException(DictionaryApiErrorCode.INVALID_DICTIONARY_CODE);
         }
         return normalized;
@@ -323,11 +319,4 @@ public class DictionaryManagementService {
         return value == null ? null : value.trim();
     }
 
-    private int currentActorId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !(authentication.getPrincipal() instanceof WebUserPrincipal principal)) {
-            throw new AccessDeniedException("An authenticated Web administrator is required");
-        }
-        return principal.userId();
-    }
 }

@@ -11,6 +11,11 @@
   <dependencies>
     <dependency>
       <groupId>com.capyjara</groupId>
+      <artifactId>common-security</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.capyjara</groupId>
       <artifactId>common-cache</artifactId>
       <version>${project.version}</version>
     </dependency>

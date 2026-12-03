@@ -11,6 +11,10 @@ description: 在本项目实现或验证 JSON 登录、验证码、失败锁定�
 
 ## 实施工作清单
 
+- 无需注入时，使用 common-security 的 SecurityUtils.requireLoginUser() / findLoginUser()；需要限定 Web 管理用户时直接使用 requireWebLoginUser()，不在各 Service 重复封装当前用户读取和 WEB 判断。Provider 与 Controller 注解复用该解析逻辑，数据归属与操作权限继续由业务校验。入口及异常语义以 [公共安全设计](../../../docs/architecture/common-security.md) 为准。
+
+- 当前用户接入遵循 [公共安全设计](../../../docs/architecture/common-security.md)。Controller 使用 @CurrentLoginUser LoginUser，其他组件注入 CurrentLoginUserProvider。WebUserPrincipal 通过 LoginUserPrincipal 适配，不把密码带入公共模型；权限数据落地前集合为空。身份解析改动验证未登录 401、Session 恢复、注解与 Provider 一致性，保持现有 Redis JSON 契约。
+
 - 本地账号认证接入 Spring Security 认证链，用户持久化使用现有 MyBatis-Plus Mapper，密码按认证专题使用 BCrypt。
 - JSON 登录校验、PNG 算术验证码、一次性消费、TTL、失败计数与锁定按认证专题执行。验证码错误不计入密码错误次数，停用账号提示在凭据验证后返回。
 - 维护成功后的 SecurityContext、Session ID 更新、保存授权请求继续地址及登出清理。

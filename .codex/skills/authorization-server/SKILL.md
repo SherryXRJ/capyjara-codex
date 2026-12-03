@@ -21,6 +21,7 @@ Authorization Server 承担 OAuth2/OIDC、本地认证和架构文档分配的�
 | 用户管理、管理员密码重置 | 本入口通用流程 | [用户专题](../../../docs/architecture/users.md) |
 | 角色、菜单、授权、权限缓存 | 本入口通用流程 | [角色权限专题](../../../docs/architecture/role-permission.md) |
 | 公共响应、错误码、分页 | [Common Web](../backend-common-web/SKILL.md) | [公共契约](../../../docs/architecture/common-web.md) |
+| 当前用户模型、参数注解、全局获取 | [登录认证](../authorization-server-authentication/SKILL.md) | [公共安全设计](../../../docs/architecture/common-security.md) |
 | JetCache 业务缓存公共集成 | 本入口通用流程及消费者专题 | [公共缓存设计](../../../docs/architecture/cache.md) |
 | 远程 MySQL/Redis 联调 | [本地调试](../local-dev-debug/SKILL.md) | 本机外部配置 |
 

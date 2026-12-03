@@ -218,6 +218,11 @@ class ExternalStorageValidationTest {
 
             Cookie sessionCookie = login.getResponse().getCookie("SESSION");
             assertThat(sessionCookie).as("Spring Session cookie should be returned").isNotNull();
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .get("/api/auth/me").cookie(sessionCookie))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.data.account").value(account))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.data.userType").value("WEB"));
             sessionId = new String(Base64.getDecoder().decode(sessionCookie.getValue()), StandardCharsets.UTF_8);
             Session storedSession = sessionRepository.findById(sessionId);
             assertThat(storedSession).isNotNull();
@@ -350,7 +355,7 @@ class ExternalStorageValidationTest {
         var context = org.springframework.security.core.context.SecurityContextHolder.createEmptyContext();
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
                 new com.capyjara.authorizationserver.authentication.WebUserPrincipal(
-                        0, "cache-check", null, "Cache check", null, true), null, List.of()));
+                        1, "cache-check", null, "Cache check", null, true), null, List.of()));
         org.springframework.security.core.context.SecurityContextHolder.setContext(context);
         try {
             var type = dictionaries.createType(

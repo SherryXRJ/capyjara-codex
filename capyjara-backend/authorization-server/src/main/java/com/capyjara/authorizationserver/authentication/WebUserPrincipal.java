@@ -4,6 +4,8 @@ import java.util.Collection;
 import java.util.List;
 
 import com.capyjara.authorizationserver.oauth2.AuthorizationServerUserPrincipal;
+import com.capyjara.common.security.LoginUser;
+import com.capyjara.common.security.LoginUserPrincipal;
 import org.springframework.security.core.CredentialsContainer;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -12,7 +14,8 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 /** Authenticated Web user identity shared by Spring Security and OIDC token customization. */
-public final class WebUserPrincipal implements UserDetails, AuthorizationServerUserPrincipal, CredentialsContainer {
+public final class WebUserPrincipal implements UserDetails, AuthorizationServerUserPrincipal, CredentialsContainer,
+        LoginUserPrincipal {
 
     private final int userId;
     private final String username;
@@ -55,6 +58,11 @@ public final class WebUserPrincipal implements UserDetails, AuthorizationServerU
     @JsonProperty("userType")
     public UserType userType() {
         return UserType.WEB;
+    }
+
+    @Override
+    public LoginUser toLoginUser() {
+        return new LoginUser(userId, userType().name(), username, displayName, email, java.util.Set.of(), java.util.Set.of());
     }
 
     @Override

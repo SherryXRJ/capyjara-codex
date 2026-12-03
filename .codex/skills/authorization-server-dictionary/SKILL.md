@@ -17,6 +17,9 @@ description: 在本项目实现或维护字典 CRUD、批量选项查询及 JetC
 - 内置类型和值检查 built_in_flag，执行不可修改、删除保护。自定义数据保持审计、软删除、有效记录唯一及引用完整性。
 - 删除类型前检查有效子值，修改值编码或删除值前检查已知业务引用，新增引用字段时同步引用检查清单。
 - 前端批量选项接口按字典专题处理参数、去重、缺失类型与空选项，返回轻量 DTO 并设置 no-store。管理分页、详情和业务写入合法性校验查 MySQL。
+- 字典写入审计直接使用 SecurityUtils.requireWebLoginUser().userId()；当前仅做登录与用户群体保护，角色权限功能落地后再补 @PreAuthorize。
+- 路径参数显式声明 @PathVariable("dictTypeId") / @PathVariable("dictValueId")，当前 Maven 未启用 -parameters，省略名称会导致 HTTP 参数绑定失败。修改相关路由时通过 HTTP 层测试验证，不能仅调用 Service 验收。
+- Postman 联调文件及使用说明见 [字典架构的联调入口](../../../docs/architecture/dictionary.md#11-postman-联调入口)。接口路径、字段或认证方式变化时同步维护导入文件。
 
 ## JetCache 改造流程
 
