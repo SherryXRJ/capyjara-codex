@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.capyjara.authorizationserver.mapper.role.SysRoleMenuActionMapper">
+    <select id="selectByRoleMenuIds" resultType="com.capyjara.authorizationserver.entity.role.RoleMenuActionRecord">
+        SELECT role_menu_id AS roleMenuId, menu_action_id AS menuActionId FROM sys_role_menu_action
+        WHERE delete_flag = 'NO' AND role_menu_id IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+        ORDER BY id
+    </select>
+    <insert id="insertAction">
+        INSERT INTO sys_role_menu_action (role_menu_id, menu_action_id, create_by, update_by, delete_flag)
+        VALUES (#{roleMenuId}, #{menuActionId}, #{actorId}, #{actorId}, 'NO')
+    </insert>
+    <update id="softDeleteByMenuActionIds">
+        UPDATE sys_role_menu_action SET delete_flag = NULL, delete_at = CURRENT_TIMESTAMP(3),
+            update_by = #{actorId}, update_at = CURRENT_TIMESTAMP(3)
+        WHERE delete_flag = 'NO' AND menu_action_id IN
+        <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
+    </update>
+    <update id="softDeleteByRoleId">
+        UPDATE sys_role_menu_action SET delete_flag = NULL, delete_at = CURRENT_TIMESTAMP(3),
+            update_by = #{actorId}, update_at = CURRENT_TIMESTAMP(3)
+        WHERE role_menu_id IN (SELECT id FROM sys_role_menu WHERE role_id = #{roleId})
+          AND delete_flag = 'NO'
+    </update>
+</mapper>

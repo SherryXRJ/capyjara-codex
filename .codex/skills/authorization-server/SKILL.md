@@ -19,7 +19,8 @@ Authorization Server 承担 OAuth2/OIDC、本地认证和架构文档分配的�
 | 登录、验证码、锁定、Session、认证响应 | [登录认证](../authorization-server-authentication/SKILL.md) | [认证专题](../../../docs/architecture/authentication.md) |
 | 字典 CRUD、选项查询、Redis 缓存 | [字典](../authorization-server-dictionary/SKILL.md) | [字典专题](../../../docs/architecture/dictionary.md) |
 | 用户管理、管理员密码重置 | 本入口通用流程 | [用户专题](../../../docs/architecture/users.md) |
-| 角色、菜单、授权、权限缓存 | 本入口通用流程 | [角色权限专题](../../../docs/architecture/role-permission.md) |
+| 角色管理与菜单操作授权关系 | [角色管理](../authorization-server-role/SKILL.md) | [角色权限专题](../../../docs/architecture/role-permission.md) |
+| 菜单管理及运行时权限接入 | 本入口通用流程 | [角色权限专题](../../../docs/architecture/role-permission.md) |
 | 公共响应、错误码、分页 | [Common Web](../backend-common-web/SKILL.md) | [公共契约](../../../docs/architecture/common-web.md) |
 | 当前用户模型、参数注解、全局获取 | [登录认证](../authorization-server-authentication/SKILL.md) | [公共安全设计](../../../docs/architecture/common-security.md) |
 | JetCache 业务缓存公共集成 | 本入口通用流程及消费者专题 | [公共缓存设计](../../../docs/architecture/cache.md) |
@@ -69,7 +70,7 @@ Authorization Server 承担 OAuth2/OIDC、本地认证和架构文档分配的�
 
 ## 菜单管理维护
 
-- 接口和字段规则以 [角色权限设计第 12 节](../../../docs/architecture/role-permission.md) 为准；菜单类型和用户群体创建后禁止修改，编码及权限前缀允许修改。
+- 接口和字段规则以 [角色权限设计第 12 节](../../../docs/architecture/role-permission.md) 为准；菜单类型、用户群体和上级目录创建后禁止修改，编码及权限前缀允许修改。更新接口拒绝非空 parentId，省略或传 null 时保留原父节点；更新 SQL 不写 parent_id，不实现菜单移动。
 - MenuManagementService 使用 MenuRepository 聚合单表 Mapper，SQL 只放 XML。树查询保留匹配节点祖先；写操作使用普通查询校验、按 ID 更新和事务，不加查询悲观锁。业务日志直接打印，不绑定事务回调；写入日志描述操作已执行，不表示事务已提交。缓存提交后失效仍按公共缓存设计执行。
-- 操作配置整组软删除旧关联、插入新关联，空数组清空；角色功能接入时处理旧授权关联及权限缓存，本期只实现菜单定义管理。
+- 菜单操作配置仍提交完整 actionIds，后端按差异更新：保留未变关联 ID，只插入新增操作；取消的菜单操作关联与引用它的角色操作授权在同一事务内软删除，页面可见授权保留。空数组清空操作；取消后再添加创建新关联且不恢复历史角色授权。运行时权限缓存接入后再刷新受影响角色。
 - 验证菜单树、循环、用户群体隔离、唯一冲突、类型不可变、启停、子菜单和角色删除保护、操作 ID 校验与事务。可用 `-DrunExternalMenuValidation=true -Dtest=MenuExternalStorageTest -Dsurefire.failIfNoSpecifiedTests=false` 对已初始化的联调库执行回滚测试。

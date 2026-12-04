@@ -4,4 +4,16 @@
     <select id="countByMenuId" resultType="long">
         SELECT COUNT(*) FROM sys_role_menu WHERE menu_id = #{menuId} AND delete_flag = 'NO'
     </select>
+    <select id="selectByRoleId" resultType="com.capyjara.authorizationserver.entity.role.RoleMenuRecord">
+        SELECT id, menu_id AS menuId FROM sys_role_menu WHERE role_id = #{roleId} AND delete_flag = 'NO' ORDER BY id
+    </select>
+    <insert id="insertMenu">
+        INSERT INTO sys_role_menu (role_id, menu_id, create_by, update_by, delete_flag)
+        VALUES (#{roleId}, #{menuId}, #{actorId}, #{actorId}, 'NO')
+    </insert>
+    <update id="softDeleteByRoleId">
+        UPDATE sys_role_menu SET delete_flag = NULL, delete_at = CURRENT_TIMESTAMP(3),
+            update_by = #{actorId}, update_at = CURRENT_TIMESTAMP(3)
+        WHERE role_id = #{roleId} AND delete_flag = 'NO'
+    </update>
 </mapper>

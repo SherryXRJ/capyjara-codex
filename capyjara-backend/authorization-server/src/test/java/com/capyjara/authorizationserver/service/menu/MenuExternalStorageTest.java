@@ -40,7 +40,7 @@ class MenuExternalStorageTest {
         assertThat(service.getActions(page.id())).containsExactly(actionId);
         service.replaceActions(page.id(),List.of(actionId));
         assertThat(service.getActions(page.id())).containsExactly(actionId);
-        service.update(page.id(),new UpdateMenuRequest(directory.id(),code+"_edit","改名","/changed","validation:"+code+"_edit",null,2,null,null));
+        service.update(page.id(),new UpdateMenuRequest(null,code+"_edit","改名","/changed","validation:"+code+"_edit",null,2,null,null));
         assertThat(service.get(page.id()).menuCode()).endsWith("_edit");
         service.setStatus(page.id(),"DISABLED");
         assertThat(service.get(page.id()).menuStatus()).isEqualTo("DISABLED");

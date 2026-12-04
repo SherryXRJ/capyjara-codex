@@ -51,7 +51,7 @@ public final class MenuRequests {
             @NotNull @PositiveOrZero Integer sortOrder) {}
 
     public record UpdateMenuRequest(
-            @Positive Integer parentId,
+            @Null(message = "上级目录创建后不可修改") Integer parentId,
             @NotBlank @Size(max = 64) @Pattern(regexp = "[a-z][a-z0-9_]*") String menuCode,
             @NotBlank @Size(max = 64) String menuName,
             @Size(max = 255) String routeUrl,

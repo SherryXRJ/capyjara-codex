@@ -27,6 +27,9 @@ class MenuControllerTest {
                 """)).andExpect(jsonPath("$.code").value(10001));
         mvc.perform(put("/api/admin/menus/12/status").contentType("application/json")
                 .content("{\"menuStatus\":\"BAD\"}")).andExpect(jsonPath("$.code").value(10001));
+        mvc.perform(put("/api/admin/menus/12").contentType("application/json").content("""
+                {"menuCode":"users","menuName":"用户","sortOrder":1,"parentId":99}
+                """)).andExpect(jsonPath("$.code").value(10001));
         verify(service, never()).update(anyInt(), any());
         verify(service, never()).setStatus(anyInt(), any());
     }

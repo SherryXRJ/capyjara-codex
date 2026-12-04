@@ -63,22 +63,22 @@ class MenuManagementServiceTest {
     }
 
     @Test
-    void preventsMovingDirectoryUnderItsDescendant() {
+    void refusesChangingParentAfterCreation() {
         var root = menu(1, null, "DIRECTORY", "系统");
         when(repository.findById(1)).thenReturn(root);
         when(repository.findAll("WEB")).thenReturn(List.of(root, menu(2, 1, "DIRECTORY", "下级")));
-        assertError(() -> service.update(1, update(2, "system", null)), MenuApiErrorCodeEnum.INVALID_PARENT);
+        assertError(() -> service.update(1, update(2, "system", null)), MenuApiErrorCodeEnum.INVALID_MENU_FIELDS);
         verify(repository, never()).update(any());
     }
 
     @Test
-    void editsCodeAndPrefixButPreservesTypeAndUserGroup() {
-        var page = menu(2, null, "PAGE", "页面");
+    void editsCodeAndPrefixButPreservesParentTypeAndUserGroup() {
+        var page = menu(2, 1, "PAGE", "页面");
         when(repository.findById(2)).thenReturn(page);
-        when(repository.findAll("WEB")).thenReturn(List.of(page));
         var result = service.update(2, update(null, "new_code", "sys:new"));
         assertThat(result.menuCode()).isEqualTo("new_code");
         assertThat(result.permissionPrefix()).isEqualTo("sys:new");
+        assertThat(result.parentId()).isEqualTo(1);
         assertThat(result.userType()).isEqualTo("WEB");
         assertThat(result.menuType()).isEqualTo("PAGE");
         verify(repository).update(page);

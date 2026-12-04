@@ -105,8 +105,9 @@ public class MenuManagementService {
     public MenuResponse update(int id, UpdateMenuRequest request) {
         int actorId = SecurityUtils.requireWebLoginUser().userId();
         SysMenuEntity menu = requireMenu(id);
-        validateParent(id, request.parentId(), index(repository.findAll(menu.getUserType())));
-        menu.setParentId(request.parentId());
+        if (request.parentId() != null) {
+            throw new MenuApiException(MenuApiErrorCodeEnum.INVALID_MENU_FIELDS);
+        }
         menu.setMenuCode(request.menuCode().trim());
         menu.setMenuName(request.menuName().trim());
         menu.setRouteUrl(optional(request.routeUrl()));

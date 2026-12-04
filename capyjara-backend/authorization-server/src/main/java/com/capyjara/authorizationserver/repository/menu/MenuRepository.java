@@ -1,14 +1,17 @@
 package com.capyjara.authorizationserver.repository.menu;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
+import com.capyjara.authorizationserver.entity.menu.MenuActionRecord;
 import com.capyjara.authorizationserver.entity.menu.SysMenuEntity;
 import com.capyjara.authorizationserver.entity.permission.SysPermissionActionEntity;
-import com.capyjara.authorizationserver.mapper.menu.MenuSchemaMapper;
 import com.capyjara.authorizationserver.mapper.menu.SysMenuActionMapper;
 import com.capyjara.authorizationserver.mapper.menu.SysMenuMapper;
 import com.capyjara.authorizationserver.mapper.permission.SysPermissionActionMapper;
 import com.capyjara.authorizationserver.mapper.role.SysRoleMenuMapper;
+import com.capyjara.authorizationserver.mapper.role.SysRoleMenuActionMapper;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -17,15 +20,16 @@ public class MenuRepository {
     private final SysMenuActionMapper menuActionMapper;
     private final SysPermissionActionMapper actionMapper;
     private final SysRoleMenuMapper roleMenuMapper;
-    private final MenuSchemaMapper schemaMapper;
+    private final SysRoleMenuActionMapper roleMenuActionMapper;
 
     public MenuRepository(SysMenuMapper menuMapper, SysMenuActionMapper menuActionMapper,
-            SysPermissionActionMapper actionMapper, SysRoleMenuMapper roleMenuMapper, MenuSchemaMapper schemaMapper) {
+            SysPermissionActionMapper actionMapper, SysRoleMenuMapper roleMenuMapper,
+            SysRoleMenuActionMapper roleMenuActionMapper) {
         this.menuMapper = menuMapper;
         this.menuActionMapper = menuActionMapper;
         this.actionMapper = actionMapper;
         this.roleMenuMapper = roleMenuMapper;
-        this.schemaMapper = schemaMapper;
+        this.roleMenuActionMapper = roleMenuActionMapper;
     }
 
     public List<SysMenuEntity> findAll(String userType) {
@@ -61,11 +65,25 @@ public class MenuRepository {
     }
 
     public boolean hasRoleGrant(int menuId) {
-        return schemaMapper.roleMenuTableExists() && roleMenuMapper.countByMenuId(menuId) > 0;
+        return roleMenuMapper.countByMenuId(menuId) > 0;
     }
 
     public void replaceActions(int menuId, List<Integer> actionIds, int actorId) {
-        menuActionMapper.softDeleteByMenuId(menuId, actorId);
-        actionIds.forEach(actionId -> menuActionMapper.insertAction(menuId, actionId, actorId));
+        List<MenuActionRecord> existing = menuActionMapper.selectByMenuId(menuId);
+        Set<Integer> selected = new HashSet<>(actionIds);
+        Set<Integer> existingActionIds = new HashSet<>();
+        existing.forEach(relation -> existingActionIds.add(relation.actionId()));
+        List<Integer> removedRelationIds = existing.stream()
+                .filter(relation -> !selected.contains(relation.actionId()))
+                .map(MenuActionRecord::id)
+                .toList();
+
+        if (!removedRelationIds.isEmpty()) {
+            roleMenuActionMapper.softDeleteByMenuActionIds(removedRelationIds, actorId);
+            menuActionMapper.softDeleteByIds(menuId, removedRelationIds, actorId);
+        }
+        actionIds.stream()
+                .filter(actionId -> !existingActionIds.contains(actionId))
+                .forEach(actionId -> menuActionMapper.insertAction(menuId, actionId, actorId));
     }
 }

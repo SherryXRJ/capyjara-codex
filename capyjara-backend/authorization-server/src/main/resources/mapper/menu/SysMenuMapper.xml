@@ -29,7 +29,7 @@
     </select>
 
     <update id="updateDetails">
-        UPDATE sys_menu SET parent_id = #{menu.parentId}, menu_code = #{menu.menuCode},
+        UPDATE sys_menu SET menu_code = #{menu.menuCode},
             menu_name = #{menu.menuName}, route_url = #{menu.routeUrl},
             permission_prefix = #{menu.permissionPrefix}, icon = #{menu.icon}, sort_order = #{menu.sortOrder},
             update_by = #{menu.updateBy}, update_at = CURRENT_TIMESTAMP(3)

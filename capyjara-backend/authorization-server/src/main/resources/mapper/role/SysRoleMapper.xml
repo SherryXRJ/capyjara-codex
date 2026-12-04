@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.capyjara.authorizationserver.mapper.role.SysRoleMapper">
+    <select id="selectPageByCondition" resultType="com.capyjara.authorizationserver.entity.role.SysRoleEntity">
+        SELECT id,
+               user_type AS userType,
+               role_code AS roleCode,
+               role_name AS roleName,
+               description,
+               role_status AS roleStatus,
+               create_by AS createBy,
+               create_at AS createAt,
+               update_by AS updateBy,
+               update_at AS updateAt,
+               delete_at AS deleteAt,
+               delete_flag AS deleteFlag
+        FROM sys_role
+        WHERE user_type = #{userType} AND delete_flag = 'NO'
+        <if test="roleCode != null">
+            AND role_code LIKE CONCAT('%', #{roleCode}, '%')
+        </if>
+        <if test="roleName != null">
+            AND role_name LIKE CONCAT('%', #{roleName}, '%')
+        </if>
+        <if test="roleStatus != null">
+            AND role_status = #{roleStatus}
+        </if>
+        ORDER BY id
+    </select>
+
+    <select id="countByCode" resultType="long">
+        SELECT COUNT(*) FROM sys_role
+        WHERE user_type = #{userType} AND role_code = #{roleCode} AND delete_flag = 'NO'
+        <if test="excludedId != null">AND id != #{excludedId}</if>
+    </select>
+
+    <update id="updateDetails">
+        UPDATE sys_role SET role_code = #{role.roleCode}, role_name = #{role.roleName},
+            description = #{role.description}, update_by = #{role.updateBy}, update_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{role.id} AND delete_flag = 'NO'
+    </update>
+
+    <update id="touch">
+        UPDATE sys_role SET update_by = #{actorId}, update_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id} AND delete_flag = 'NO'
+    </update>
+
+    <update id="updateStatus">
+        UPDATE sys_role SET role_status = #{status}, update_by = #{actorId}, update_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id} AND delete_flag = 'NO'
+    </update>
+
+    <update id="softDelete">
+        UPDATE sys_role SET delete_flag = NULL, delete_at = CURRENT_TIMESTAMP(3),
+            update_by = #{actorId}, update_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id} AND delete_flag = 'NO'
+    </update>
+</mapper>

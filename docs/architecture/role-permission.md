@@ -322,16 +322,54 @@ Redis 刷新发生在 MySQL 提交之后。若刷新失败，数据库变更已�
 
 新增字段：userType、parentId（根节点 null）、menuCode、menuName、menuType（DIRECTORY/PAGE）、routeUrl、permissionPrefix、icon、sortOrder。menuCode 使用小写英文开头、后接小写英文/数字/下划线；permissionPrefix 可空，非空时为至少两段小写语义编码，如 sys:user。名称、代码等字段长度以表结构及请求 DTO 校验为准。目录不配置操作权限前缀；页面配置非空操作集合前必须提供前缀。内置 STATUS、USER_TYPE 的稳定值用于状态与用户群体校验，不允许移动菜单改变用户群体。
 
-编辑使用新增字段中的可变字段，排除 userType、menuType：用户群体和类型创建后固定，接口拒绝提交非空的这两个字段；menuCode 和 permissionPrefix 允许修改，按同用户群体有效记录唯一约束校验。parentId 可改为 null 或同用户群体有效目录 ID，不允许形成环。已有操作的页面不得清空前缀。详情与树节点包含 id、上述字段、menuStatus、children；详情 children 为空，树按 sortOrder、id 升序组织。管理树可以展示停用菜单；筛选保留匹配节点及其祖先，不将祖先保留解释为当前用户获得授权。
+编辑使用新增字段中的可变字段，排除 userType、menuType、parentId：用户群体、类型和上级目录创建后固定，接口拒绝提交非空的这三个字段；menuCode 和 permissionPrefix 允许修改，按同用户群体有效记录唯一约束校验。parentId 仅在新增时设置，编辑时省略或传 null 均保留原父节点，更新 SQL 不写入 parent_id；不支持移动节点，因此无需实现移动后的角色祖先目录重算。已有操作的页面不得清空前缀。详情与树节点包含 id、上述字段、menuStatus、children；详情 children 为空，树按 sortOrder、id 升序组织。管理树可以展示停用菜单；筛选保留匹配节点及其祖先，不将祖先保留解释为当前用户获得授权。
 
-删除规则已确认：有有效子菜单时拒绝；有有效 sys_role_menu 授权时拒绝；其他菜单软删除，并在同一事务内软删除 sys_menu_action。角色授权表未安装时跳过该表查询，后续角色写入需校验菜单有效性；并发一致性方案按项目约束另行确认。
+删除规则已确认：有有效子菜单时拒绝；有有效 sys_role_menu 授权时拒绝；其他菜单软删除，并在同一事务内软删除 sys_menu_action。角色表初始化现已纳入必需步骤，后续角色写入需校验菜单有效性；并发一致性方案按项目约束另行确认。
 
-**临时过渡记录**：当前 MenuSchemaMapper 仅用于角色模块尚未初始化 sys_role_menu 表期间的存在性检查，不是长期业务设计。角色模块将该表纳入必需初始化结构后，移除 MenuSchemaMapper、对应 XML 及 MenuRepository 中的存在性检查依赖；菜单删除直接通过 SysRoleMenuMapper 检查有效授权，不再在业务请求中探测数据库结构。届时同步调整集成测试，缺少必需表应作为环境初始化问题处理。
+**临时过渡已结束（2026-12-04）**：角色模块初始化 sys_role_menu 后，已移除 MenuSchemaMapper、对应 XML 和 MenuRepository 中的表存在性探测；菜单删除直接通过 SysRoleMenuMapper 检查有效授权。缺少该表按环境初始化问题处理。
 
-操作配置使用最终 actionIds 数组，禁止重复、空值、负数及不存在/已删除操作。保存时软删除所有旧关联，再插入所有本次关联；空数组清空配置，即使选择不变也生成新的关联 ID。用户已确认此替换方式：角色模块接入后，旧角色操作关联不能自动转移到新 ID，须同步撤销旧关联、重算授权缓存并重新授权。修改权限前缀时也须同步重建权限 ID 到权限码映射；当前尚无运行时角色授权缓存消费者。
+操作配置使用最终 actionIds 数组，禁止重复、空值、负数及不存在/已删除操作。2026-12-04 调整为差异更新（替代此前的全部软删除再插入方案）：未变化的操作保留 sys_menu_action.id 及已有角色操作授权；仅为新增操作插入关联，不自动授予角色；取消的操作在同一事务内软删除菜单操作关联和全部引用它的有效 sys_role_menu_action，保留角色菜单可见授权及祖先目录。空数组清空该菜单的全部操作并撤销对应角色操作授权。取消后重新添加创建新关联 ID，不恢复历史角色授权，需管理员重新授权。接口路径及完整数组提交方式不变，不保证按提交数组重排已有操作。修改权限前缀后的 Redis 权限映射刷新仍待运行时权限接入；当前尚无该缓存消费者。
 
-菜单 Repository 聚合单表 Mapper，XML 位于 resources/mapper/menu 和 resources/mapper/role。业务写入保持事务，软删除维护全部审计字段。项目禁止使用 SELECT ... FOR UPDATE：菜单、父目录及操作有效性通过普通查询校验，按 ID 和有效标记更新。数据库唯一约束继续保护编码、前缀及有效操作关联的唯一性；普通查询校验不保证移动节点、删除父节点和并发新增子节点等跨记录操作串行执行，也不保证操作校验后不会被并发删除。这些并发边界不由事务本身消除，更强一致性方案须另行讨论。业务日志在写操作执行后直接输出，不绑定事务回调，也不表示事务已提交。
+MenuRepository 按菜单 ID 查询有效关联并计算差集，Mapper/XML 按移除的关联 ID 精确软删除，维护 delete_at、update_by、update_at；不会因移除某菜单操作而撤销其他菜单的操作授权。写入由 MenuManagementService 的事务包围，任一新增或软删除失败时整次配置回滚。该调整解决角色引用旧菜单操作 ID 的失效关联问题；菜单创建后禁止调整父节点，无需菜单移动后的祖先重算；运行时权限缓存联动仍另行处理。
+
+菜单 Repository 聚合单表 Mapper，XML 位于 resources/mapper/menu 和 resources/mapper/role。业务写入保持事务，软删除维护全部审计字段。项目禁止使用 SELECT ... FOR UPDATE：菜单、父目录及操作有效性通过普通查询校验，按 ID 和有效标记更新。数据库唯一约束继续保护编码、前缀及有效操作关联的唯一性；普通查询校验不保证删除父节点和并发新增子节点等跨记录操作串行执行，也不保证操作校验后不会被并发删除。这些并发边界不由事务本身消除，更强一致性方案须另行讨论。业务日志在写操作执行后直接输出，不绑定事务回调，也不表示事务已提交。
 
 错误码使用角色与权限号段：40001 菜单不存在、40002 非法父目录/循环、40003 编码或前缀冲突、40004 字段规则不合法、40005 存在子菜单、40006 已授予角色、40007 非法操作选择、40008 有操作时不可清空前缀；均由 MenuApiErrorCodeEnum 定义，预期业务拒绝 HTTP 200，安全响应仍为 401/403。
 
-初始化使用 `sys-menu-schema.sql` 和 `sys-permission-action-schema.sql`（菜单操作关联及六项内置操作）。不自动初始化原型中的菜单业务数据。测试包括树筛选祖先保留、父节点/循环校验、类型和用户群体不可变、删除保护、整组操作替换、HTTP 参数绑定及可选真实 MySQL 回滚验证。
+初始化使用 `sys-menu-schema.sql` 和 `sys-permission-action-schema.sql`（菜单操作关联及六项内置操作）。不自动初始化原型中的菜单业务数据。测试包括树筛选祖先保留、父节点/循环校验、类型、用户群体及上级目录不可变、删除保护、操作差异更新及同步撤权、HTTP 参数绑定及可选真实 MySQL 回滚验证。
+
+## 13. 角色管理与授权关系 API
+
+2026-12-04 已确认：角色编码允许修改并再次校验同用户群体内有效记录唯一；用户群体创建后固定。授权按最终页面与操作选择整组保存，空集合撤销全部；后端补齐页面的祖先目录，不使用版本号和乐观锁，后保存结果覆盖前一次。
+
+本期管理接口前缀 `/api/admin/roles`，要求 WEB 身份及已有登录；写请求沿用 CSRF。接口使用公共 ApiResponse、PageQuery 和 PageResult。运行时 Redis 权限、已有 Session 权限刷新与 @PreAuthorize 的本轮范围仍待用户确认；当前实现仅维护 MySQL 定义及关联，不宣称新授权已成为请求的实际 authorities。
+
+| 方法 | 路径 | 功能 |
+|---|---|---|
+| GET | `/api/admin/roles` | 分页；userType 默认 WEB，支持 roleCode、roleName、roleStatus |
+| GET | `/api/admin/roles/{roleId}` | 详情 |
+| POST | `/api/admin/roles` | 新增，默认 ENABLED |
+| PUT | `/api/admin/roles/{roleId}` | 修改编码、名称、说明，禁止修改 userType |
+| PUT | `/api/admin/roles/{roleId}/status` | 启停，入参 roleStatus |
+| DELETE | `/api/admin/roles/{roleId}` | 软删除角色及全部关联 |
+| GET | `/api/admin/roles/{roleId}/authorization-options` | 返回可授权菜单平铺列表及其操作选项，含 parentId 供前端组树 |
+| GET | `/api/admin/roles/{roleId}/authorization` | 回显已保存页面及操作选择，不要求客户端维护自动补齐的目录 |
+| PUT | `/api/admin/roles/{roleId}/authorization` | 整组保存页面与操作授权 |
+
+新增入参为 userType、roleCode（小写英文开头，后接小写英文、数字、下划线，最多64位）、roleName（必填，最多64位）、description（可空，最多255位）。更新入参为 roleCode、roleName、description；非空 userType 被拒绝。角色响应字段为 id、userType、roleCode、roleName、description、roleStatus。
+
+授权入参示例：
+
+```json
+{"grants":[{"menuId":2,"menuActionIds":[11,12]}]}
+```
+
+menuId 必须是同用户群体的有效启用页面，其全部祖先必须是有效启用目录且不能循环。menuActionIds 使用 sys_menu_action.id，不是全局 action_id；必须属于该菜单且关联有效操作定义。每次最多500个页面，每页最多100个操作；重复页面、重复操作和空值拒绝。页面可以仅授权可见性而不选操作。空 grants 清空全部角色菜单与操作关联，空 menuActionIds 仅清空该页面操作。选项只返回同群体启用且祖先有效的菜单；授权回显保留已存页面关联及操作 ID，菜单或操作配置之后有变化时，前端需结合最新选项调整后重新提交。
+
+保存先普通 UPDATE 角色审计字段，再校验并在同一事务中软删除旧角色操作和菜单关联、写入本次页面、祖先目录及页面操作。借助角色写入协调同角色整组替换，避免两个保存的操作关联混合；没有版本冲突拒绝语义。它不保证与并发菜单树修改等跨资源操作串行，更强一致性方案须另行讨论。
+
+角色停用只修改状态，不删除关联，授权配置仍可回显和维护；运行时权限解析接入后须过滤停用角色。角色删除在一个事务中软删除 sys_role_menu_action、sys_role_menu、sys_user_role 和 sys_role，维护 delete_at/update_by/update_at。角色授权撤销后不自动改动菜单及全局操作定义。
+
+初始化脚本为 resources/db/schema/sys-role-schema.sql，创建角色、角色菜单、角色菜单操作、用户角色四张表；不写入示例角色或默认授权。该脚本成为必需初始化步骤后，已移除 MenuSchemaMapper 和 XML，菜单删除直接查询 sys_role_menu。
+
+角色错误码使用41001–41006：角色不存在、编码冲突、菜单不可授权、操作不可授权、授权重复、祖先异常；定义在 RoleApiErrorCodeEnum。安全响应和系统故障保留框架/公共契约语义。

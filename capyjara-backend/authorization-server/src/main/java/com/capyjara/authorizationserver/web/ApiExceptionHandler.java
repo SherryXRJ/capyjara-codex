@@ -5,6 +5,7 @@ import com.capyjara.common.web.api.CommonApiErrorCodeEnum;
 import com.capyjara.authorizationserver.exception.dictionary.DictionaryApiException;
 import com.capyjara.authorizationserver.exception.permission.PermissionActionApiException;
 import com.capyjara.authorizationserver.exception.menu.MenuApiException;
+import com.capyjara.authorizationserver.exception.role.RoleApiException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,6 +58,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(MenuApiException.class)
     public ResponseEntity<ApiResponse<Void>> handleMenuException(MenuApiException exception, HttpServletRequest request) {
         logger.info("Menu request rejected: path={}, code={}", request.getRequestURI(), exception.getErrorCode().code());
+        return ResponseEntity.ok().body(ApiResponse.failure(exception.getErrorCode()));
+    }
+
+    @ExceptionHandler(RoleApiException.class)
+    public ResponseEntity<ApiResponse<Void>> handleRoleException(RoleApiException exception, HttpServletRequest request) {
+        logger.info("Role request rejected: path={}, code={}", request.getRequestURI(), exception.getErrorCode().code());
         return ResponseEntity.ok().body(ApiResponse.failure(exception.getErrorCode()));
     }
 

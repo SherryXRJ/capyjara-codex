@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8" ?>
-<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.capyjara.authorizationserver.mapper.menu.MenuSchemaMapper">
-    <select id="roleMenuTableExists" resultType="boolean">
-        SELECT EXISTS(SELECT 1 FROM information_schema.tables
-            WHERE table_schema = DATABASE() AND table_name = 'sys_role_menu' AND table_type = 'BASE TABLE')
-    </select>
-</mapper>
