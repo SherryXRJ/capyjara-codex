@@ -61,3 +61,16 @@ CREATE TABLE `sys_web_user` (
 2. **状态字典维护**：通用 `STATUS` 字典及其 `ENABLED`、`DISABLED` 字典值定义见 [系统字典设计](dictionary.md)。
 
 用户表遵守根目录 `AGENTS.md` 中关于自增 `INT` 主键和公共字段的约束。账号停用对登录 Session、Token 的影响属于认证专题；账号字段重复校验的代码实现步骤留给后续 Skill。
+
+
+## 5. Web 用户角色分配
+
+接口：`GET /api/admin/users/{userId}/roles` 返回当前未删除的角色 ID 数组；`PUT /api/admin/users/{userId}/roles` 提交完整的 `{"roleIds":[1,2]}`，空数组撤销全部。当前仅实现 Web 管理用户，目标用户从 sys_web_user 校验未删除，不支持用该接口给 CLIENT 群体分配角色；停用用户仍允许由管理端维护角色。
+
+写入采用事务内差异更新：保留未变关联，软删除取消的关联，为新增角色插入关联；取消后重新分配生成新关联，不恢复软删除历史行。同用户群体角色校验与有效记录唯一索引共同维护关系合法性。禁止重复、null、非正数或超过100项的 roleIds；角色必须未删除且属于 WEB。新增分配只允许启用角色；已绑定的停用角色可以保留或撤销，不因编辑强制删除，运行时解析接入后仍需过滤停用角色。
+
+Service 执行业务规则，UserRoleRepository 聚合单表 Mapper，SQL 位于 Mapper XML；用户审计字段普通 UPDATE 协调同用户的整组保存，不使用 SELECT FOR UPDATE 或乐观版本校验。管理接口要求已登录 WEB 身份，写请求沿用 CSRF，正式方法权限随运行时授权闭环接入。业务日志只记录操作者、目标用户 ID 和变更数量，不记录账号密码或请求完整内容。
+
+已有角色列表接口 `/api/admin/roles?userType=WEB&roleStatus=ENABLED` 可供选择新角色；回显需结合已绑定停用角色展示。用户角色保存目前仅写入 MySQL，不建立 Redis 用户角色缓存，不改变已有 Session 或 JWT 的权限；这些属于后续权限闭环。
+
+错误码30001–30004由 UserRoleApiErrorCodeEnum 定义：用户不存在、角色无效或跨群体、重复选择、新增分配停用角色。返回规则沿用公共 Web 契约。无需新增表，使用 sys-role-schema.sql 已定义的 sys_user_role。

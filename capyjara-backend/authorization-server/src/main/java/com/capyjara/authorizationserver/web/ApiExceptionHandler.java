@@ -6,6 +6,7 @@ import com.capyjara.authorizationserver.exception.dictionary.DictionaryApiExcept
 import com.capyjara.authorizationserver.exception.permission.PermissionActionApiException;
 import com.capyjara.authorizationserver.exception.menu.MenuApiException;
 import com.capyjara.authorizationserver.exception.role.RoleApiException;
+import com.capyjara.authorizationserver.exception.user.UserRoleApiException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,6 +65,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(RoleApiException.class)
     public ResponseEntity<ApiResponse<Void>> handleRoleException(RoleApiException exception, HttpServletRequest request) {
         logger.info("Role request rejected: path={}, code={}", request.getRequestURI(), exception.getErrorCode().code());
+        return ResponseEntity.ok().body(ApiResponse.failure(exception.getErrorCode()));
+    }
+
+    @ExceptionHandler(UserRoleApiException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUserRoleException(UserRoleApiException exception, HttpServletRequest request) {
+        logger.info("User role request rejected: path={}, code={}", request.getRequestURI(), exception.getErrorCode().code());
         return ResponseEntity.ok().body(ApiResponse.failure(exception.getErrorCode()));
     }
 

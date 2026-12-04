@@ -77,7 +77,7 @@ PageResult<WebUserResponse> response = PageResult.of(
 |---|---|---|
 | 10000–19999 | 公共错误 | common-web |
 | 20000–29999 | 字典管理 | authorization-server |
-| 30000–39999 | 用户管理 | authorization-server |
+| 30000–39999 | 用户管理（角色分配30001–30004） | authorization-server |
 | 40000–49999 | 角色与权限管理（菜单 40001–40008、角色 41001–41006） | authorization-server |
 | 50000–59999 | 自定义登录认证 | authorization-server |
 

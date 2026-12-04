@@ -1,6 +1,21 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.capyjara.authorizationserver.mapper.role.SysUserRoleMapper">
+    <select id="selectRoleIds" resultType="int">
+        SELECT role_id FROM sys_user_role
+        WHERE user_type = #{userType} AND user_id = #{userId} AND delete_flag = 'NO'
+        ORDER BY role_id
+    </select>
+    <insert id="insertRole">
+        INSERT INTO sys_user_role (user_type, user_id, role_id, create_by, update_by, delete_flag)
+        VALUES (#{userType}, #{userId}, #{roleId}, #{actorId}, #{actorId}, 'NO')
+    </insert>
+    <update id="softDeleteSelected">
+        UPDATE sys_user_role SET delete_flag = NULL, delete_at = CURRENT_TIMESTAMP(3),
+            update_by = #{actorId}, update_at = CURRENT_TIMESTAMP(3)
+        WHERE user_type = #{userType} AND user_id = #{userId} AND delete_flag = 'NO' AND role_id IN
+        <foreach collection="roleIds" item="roleId" open="(" close=")" separator=",">#{roleId}</foreach>
+    </update>
     <update id="softDeleteByRoleId">
         UPDATE sys_user_role SET delete_flag = NULL, delete_at = CURRENT_TIMESTAMP(3),
             update_by = #{actorId}, update_at = CURRENT_TIMESTAMP(3)
